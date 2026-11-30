@@ -33,3 +33,13 @@
 	border-color: #ffd479;
 	background: rgba(255, 212, 121, 0.14);
 }
+
+.bj-seats {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.65rem;
+}
+
+.poker-opponent {
+	opacity: 0.92;
+}
