@@ -4,7 +4,8 @@ defmodule GrangeWeb.FarmChannelTest do
 
   import Grange.FarmFixtures
 
-  alias Grange.{Accounts, Barn, Farm, FarmStore, Inventory, NpcQuest, Repo}
+  alias Grange.{Accounts, Barn, Farm, FarmProps, FarmStore, Inventory, NpcQuest, Repo}
+
   alias GrangeWeb.ChannelCase, as: Helper
   alias GrangeWeb.Presence
 
@@ -170,6 +171,17 @@ defmodule GrangeWeb.FarmChannelTest do
     assert reply.error == "not your farm"
   end
 
+  test "a visitor cannot move the brewery even when visitor editing is on" do
+    editable_farm("Alice")
+    assert :ok = FarmProps.grant("Alice", "brewery")
+
+    {:ok, _reply, socket} = join_farm("Bob", "Alice")
+
+    ref = push(socket, "farmPropAction", %{"action" => %{"kind" => "dig", "index" => 100}})
+    assert_reply(ref, :error, reply)
+    assert reply.error == "not your farm"
+  end
+
   test "the owner can sell produce" do
     full_farm("Alice")
     FarmStore.action("Alice", %{"kind" => "till", "x" => 1, "y" => 1})
@@ -214,7 +226,7 @@ defmodule GrangeWeb.FarmChannelTest do
     NpcQuest.force("Alice", %{"stage" => "tomatoes"})
 
     ref = push(socket, "npcSell", %{"item" => "tomato"})
-    assert_reply(ref, :ok, %{npc: %{stage: "supplies", tomatoes: 10}, balance: 150})
+    assert_reply(ref, :ok, %{npc: %{stage: "supplies", tomatoes: 10}, balance: 250})
     assert_broadcast("farmUpdate", %{farm: %{barn: %{"tomato" => 0}}})
   end
 
@@ -232,6 +244,7 @@ defmodule GrangeWeb.FarmChannelTest do
 
   test "the owner can store and retrieve items from the barn" do
     FarmStore.ensure("Alice")
+    Barn.add("Alice", "tomato", 2)
 
     {:ok, _reply, socket} =
       signed_socket("Alice") |> subscribe_and_join(GrangeWeb.FarmChannel, "farm:Alice")

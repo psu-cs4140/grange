@@ -2,6 +2,7 @@ import * as ex from "excalibur";
 import { CROPS, type CropId } from "../../shared/crops";
 import { fenceResources } from "./fenceResources";
 import { farmerImage } from "./farmerSprite";
+import { horseResources, placeholderSquareImage } from "./horseResources";
 import type { PropKey, TerrainKey } from "./mapData";
 
 export const image = (path: string) =>
@@ -56,6 +57,7 @@ export const sweepFxImages = [
 export const propImages: Record<PropKey, ex.ImageSource> = {
 	farmhouse: image("farm/buildings/farmhouse.webp"),
 	barn: image("farm/buildings/barn.webp"),
+	brewery: image("marketplace/realtor/brewery.png"),
 	"oak-tree": image("farm/plants/oak-tree.webp"),
 	"pine-tree": image("farm/plants/pine-tree.webp"),
 	"apple-tree": image("farm/plants/apple-tree.webp"),
@@ -74,6 +76,8 @@ export const resources = [
 	terrainImage,
 	...fenceResources,
 	farmerImage,
+	...horseResources,
+	placeholderSquareImage,
 	trainTracksImage,
 	...trainFrameImages,
 	...smokeImages,

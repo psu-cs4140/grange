@@ -1,11 +1,12 @@
 import * as ex from "excalibur";
 import { depthForY } from "./depth";
-import { FARM_NPC_NAME, type NpcAnchor, npcPrompt } from "./farmNpcPosition";
+import { FARM_NPC_NAME, type NpcAnchor, npcAnchor, npcPrompt } from "./farmNpcPosition";
 import { farmBounds, TILE_SIZE } from "./mapData";
 import { createNameLabel } from "./nameLabel";
 import { farmWalkObstacles } from "./sceneObstacles";
 import { addWaltGraphics, WALT_WALK, type WaltPose } from "./waltSprites";
 import { moveAroundObstacles } from "./walkCollisions";
+import { shouldShowNpc } from "./npcStore";
 
 export const FARM_NPC_WIDTH = 44;
 export const FARM_NPC_HEIGHT = 72;
@@ -40,7 +41,8 @@ export class FarmNpc {
 	}
 
 	/** Returns Walt's current feet position so his prompt travels with him. */
-	update(home: NpcAnchor | null, player: NpcAnchor, step: number, landLevel: number): NpcAnchor | null {
+	sync(isOwner: boolean, house: NpcAnchor | null, player: NpcAnchor, step: number, landLevel: number): NpcAnchor | null {
+		const home = shouldShowNpc(isOwner) ? npcAnchor(house) : null;
 		this.setShown(home !== null);
 		if (!home) {
 			this.home = null;
