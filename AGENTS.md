@@ -43,8 +43,13 @@ something new.
 Grange is a peaceful farming game with a hub world:
 
 - Start on your own farm with a run-down farmhouse, barn, fields, and a train.
-- Till, plant, water, and harvest crops. Crops can mutate into rare variants.
+- Till, plant, water, and harvest crops. Overnight catalysts can transform
+  standard crops into rare variants.
 - Buy seeds at the marketplace; sell produce from the barn.
+- Buy wood planks, stone, and nails at the hardware store; they stack in the
+  account inventory.
+- Visit the realtor on the marketplace to build a brewery from those materials.
+- Place the brewery and ferment 10 standard crops into beer or juice.
 - Take the train between your farm, the marketplace, and the casino.
 - Casino games (blackjack, poker, roulette, slots) spend and return
   Grangecoin.
@@ -54,6 +59,9 @@ Grange is a peaceful farming game with a hub world:
   can be dug up and moved.
 - A placeholder farmhand beside the farmhouse runs a short starter quest:
   welcome, hand in ten tomatoes, then ten lettuce and ten wheat.
+- Chat with the people in the room you are in: your farm's visitors, or
+  everyone in town (marketplace, casino, bank, livestock market). Press Enter
+  to type; game notices share the same feed.
 
 The game is under active course-project development. Some UI is stubbed
 (Settings, whitelist management, some market tabs) and some behavior is
@@ -226,8 +234,16 @@ releases stay current; there is no separate release migration task.
   after sign-in/out so the handshake carries the new token.
 - Passwords are Argon2-hashed. Sessions are 30 days; only a SHA-256 hex hash of
   the token is stored.
-- `is_admin` is a DB flag. On sign-in the client grants the full item catalog
-  **client-side**; there is no server-side admin authorization middleware.
+- `is_admin` is a DB flag. Privileged server operations re-read it from the
+  database with `Accounts.admin?/1` (private-farm joins, prop moves, and the
+  admin seed grant), so a forged socket flag or client payload grants nothing.
+  The SPA still grants the full item catalog client-side for admins, and the
+  temporary `/api/admin/item` spawner also checks the flag server-side before
+  persisting durable items.
+- Automatic administrator creation is opt-in (`start_admin`), development-only,
+  and reads `GRANGE_ADMIN_USERNAME`, `GRANGE_ADMIN_EMAIL`, and
+  `GRANGE_ADMIN_PASSWORD`. There is no default login, and production never
+  seeds an admin.
 
 ### 5.5 HTTP API (non-channel)
 
@@ -246,17 +262,23 @@ auth is the `_grange_key` cookie; the socket uses the token instead.
 | POST | `/api/auth/logout` | cookie | Destroys the session, clears the cookie |
 | GET | `/api/auth/mailbox` | none | Dev/test only (`enable_test_routes`); returns the console mailer's last message for `?to=` |
 | POST | `/api/economy/transaction` | cookie | `{delta}` integer; clamped at zero |
-| POST | `/api/hardware/buy` | cookie | `{item, quantity}` → `{balance, sprinkler_count}` |
+| POST | `/api/hardware/buy` | cookie | `{item, quantity}` → `{balance, item, count}`. Supplies update the farm count; materials update the account ledger |
+| POST | `/api/admin/item` | admin cookie | Temporary creative spawner: `{item, count}` → `{count, items}` |
+| GET | `/api/realtor` | cookie | `{ok, catalog, owned, materials, balance}` |
+| POST | `/api/realtor/build` | cookie | `{property}` → spends materials + coin and returns `{balance, materials, owned}` |
 | GET | `/api/state` | none | `{playerCount, farmCount}` |
 | POST | `/api/reset` | none | Dev/test only; wipes accounts and farms |
 | POST | `/api/dev/npc` | cookie | Dev/test only; forces farmhand stage/counters and fills the barn |
+| POST | `/api/dev/admin` | cookie | Dev/test only; promotes the signed-in account to admin |
+| POST | `/api/dev/item` | cookie | Dev/test only; grants catalyst items to the signed-in player |
+| POST | `/api/dev/dawn` | cookie | Dev/test only; forces pending catalysts to resolve |
 
 Unmatched `/api/*` routes return JSON 404 before the SPA fallback. Every other
 path serves the built `index.html`.
 
 ### 5.6 Phoenix Channels protocol
 
-The SPA uses one shared socket and three channel families:
+The SPA uses one shared socket and four channel families:
 
 #### `lobby`
 
@@ -296,15 +318,18 @@ Client events:
 
 | Event | Payload | Allowed caller | Success | Error |
 | --- | --- | --- | --- | --- |
-| `farmAction` | `{action: FarmAction}` | owner, or visitor while `visitor_edit` | `{seeds, drops}` | `{error, seeds}` |
+| `farmAction` | `{action: FarmAction}` | owner, or visitor while `visitor_edit` | `{seeds}` | `{error, seeds}` |
+| `useCatalyst` | `{item: catalystId}` | farm owner only | `{pending, items}` | `{error, items?}` |
 | `gateAction` | `{action: {kind: "toggle_gate", x, y}}` | any joined user | `:ok` | `{error: reason}` |
 | `farmPropAction` | `{action: {kind: "dig", index} \| {kind: "place", asset, x, y}}` | owner, or visitor while `visitor_edit`, or any admin | `:ok` | `{error: reason}` |
 | `barnAction` | `{action: {kind: "deposit" \| "withdraw", item, count}}` | farm owner only | `:ok` | `{error: reason}` |
+| `breweryAction` | `{action: {kind: "insert", item} \| {kind: "remove"} \| {kind: "start"}}` | farm owner only | `{brewery, barn}` | `{error: reason}` |
 | `sellProduce` | `{item: cropId, count: integer}` | farm owner only | `:ok` | `{error: reason}` |
 | `npcIntroSeen` | `{}` | farm owner only | `{npc}` | `{error: reason}` |
 | `npcSell` | `{item: cropId}` | farm owner only | `{npc, balance}` | `{error: reason}` |
 | `updateSettings` | `{is_public?, visitor_edit?}` | farm owner only | `{farm}` | `{error: reason}` |
 | `move` | `{x, y}` | any joined user | `:ok` | `{error: "move ignored"}` |
+| `chat` | `{text}` | any joined user | `:ok` | `{error: reason}` |
 | `pausePresence` | `{}` | any joined user | `:ok` | `{error: reason}` |
 | `resumePresence` | `{}` | any joined user | `:ok` | `{error: reason}` |
 
@@ -324,13 +349,34 @@ Authorization rules (`FarmChannel`):
 - Prop actions follow the same `visitor_edit` gate, and admins may rearrange
   props on any farm they can join.
 - Barn storage actions, produce sales, and settings are owner-only.
-- Seed spending and mutation drops follow the actor; harvested produce goes to
-  the owner's barn.
+- Seed spending follows the actor; harvested produce goes to the owner's barn.
 
 Farm presence is cosmetic and keyed by username, exactly like hub presence. It
 lives on this channel; there is no separate farm-presence channel or table.
 Entering a hub sends `pausePresence` (the channel stays joined so owner-only
 actions still work) and returning sends `resumePresence`.
+
+Farm chat rides this channel too (see [Room chat](#511-room-chat)): the
+`chat` event broadcasts to the room, and `intercept(["chat"])` lets
+`handle_out/3` drop lines for a socket whose presence is paused. That is how a
+visitor who walked into town stops hearing the farm behind them while keeping
+the channel for owner-only actions.
+
+#### `chat:town`
+
+One shared town room for every non-farm area: marketplace, casino, bank, and
+livestock market. It is deliberately **not** split per area, so a shopper and
+a card player can talk; farms never join it.
+
+- Join requires a signed-in socket (`{"error": "not logged in"}` otherwise);
+  the reply is `{ "room": "town" }`. Any other topic is `"unknown room"`.
+- Client event `chat` with `{text}` broadcasts
+  `{author, text, at}` to every joined socket, including the sender. The author
+  always comes from the session, never the payload.
+- Nothing is stored and nothing is replayed on join: chat is ephemeral, so
+  leaving the room (or the page) loses the history.
+- There is no presence on this channel; hub presence still lives on
+  `hub:<area>`.
 
 #### `hub:<area>`
 
@@ -362,16 +408,15 @@ See `notes/hub-multiplayer.md` for the client flow and tuning constants.
    - records the combo (`ComboController`),
    - plays the scythe sweep FX,
    - possibly emits a combo-spread action to an orthogonal neighbor,
-   - emits `farmAction` with `{kind, x, y, crop?, tool?, comboMutationMultiplier?}`.
+   - emits `farmAction` with `{kind, x, y, crop?, tool?}`.
 5. `FarmChannel.handle_in("farmAction", ...)` authorizes the owner or a
    visitor while `visitor_edit` is on, then calls
    `FarmStore.action(owner, action, actor)`.
 6. `FarmStore` normalizes the action, runs it in an Ecto transaction, persists
-   the change, spends the actor's seed, persists any mutation drop in the
-   actor's inventory, and broadcasts `farmUpdate` + lobby `farms`. Harvested
-   produce goes to the owner's barn.
-7. The `farmAction` ack returns `{seeds, drops}` (or `{error, seeds}`); the
-   client applies the authoritative seed counts and announces any drop.
+   the change, spends the actor's seed, and broadcasts `farmUpdate` + lobby
+   `farms`. Harvested produce goes to the owner's barn.
+7. The `farmAction` ack returns `{seeds}` (or `{error, seeds}`); the
+   client applies the authoritative seed counts to the hotbar.
 8. `src/socket.ts` receives `farmUpdate`, calls
    `useGameStore.setActiveFarm(farm)`.
 9. `FarmMapScene.onPreUpdate` calls `FarmTileSync.sync()` and repaints only
@@ -406,17 +451,19 @@ Market behavior:
 ### 5.9 World, scenes, and travel
 
 `src/world/FarmMap.tsx` creates one Excalibur `Engine` with viewport
-**1152×768** (`18 × 12` tiles of `64px`) and three scenes:
+**1152×768** (`18 × 12` tiles of `64px`) and five scenes:
 
 - `farm-map` → `FarmMapScene`
 - `marketplace` → `MarketplaceScene`
 - `casino` → `CasinoScene`
+- `livestock-market` → `LivestockMarketScene`
+- `bank` → `BankScene`
 
-`MarketplaceScene` and `CasinoScene` extend `WalkingScene`, which provides
-WASD/arrow movement, obstacle collision, `E`/`Enter` interactions, prompts, and
-scene travel. `FarmMapScene` is more specialized: farming tools, pointer
-painting, hover readout, fences/gates, prop placement, combo tracker, train
-animation, and travel to the marketplace.
+`MarketplaceScene`, `CasinoScene`, `LivestockMarketScene`, and `BankScene`
+extend `WalkingScene`, which provides WASD/arrow movement, obstacle collision,
+`E` interactions, prompts, and scene travel. `FarmMapScene` is more
+specialized: farming tools, pointer painting, hover readout, fences/gates, prop
+placement, combo tracker, train animation, and travel to the marketplace.
 
 The Excalibur engine is created as soon as the route has a farm target; the
 world only becomes interactive after the farm channel join supplies
@@ -445,7 +492,7 @@ router with a one-shot `markTrainArrival()` flag; trips inside the local farm's
 world switch Excalibur scenes directly. Spawn points live in `mapData.ts`,
 `marketplaceData.ts`, and `casinoData.ts`.
 
-The owner opens the `HouseMenu` by pressing `E`/`Enter` within
+The owner opens the `HouseMenu` by pressing `E` within
 `FARM_HOUSE_REACH` of the farmhouse. It toggles `is_public` and `visitor_edit`;
 both overlays pause the active scene while open.
 
@@ -502,6 +549,44 @@ single-use token machinery backs both email verification and password reset.
   pins `GRANGE_MAILER=console` so a developer's real `.env` doesn't force
   actual sending during tests.
 
+### 5.11 Room chat
+
+Player chat is scoped to the room the player is standing in and shares the
+bottom-left feed with game notices.
+
+- **Rooms.** A farm is its own room (`farm:<owner>`); every non-farm area
+  (marketplace, casino, bank, livestock market) shares one town room
+  (`chat:town`). Farms never join the town room and town areas never join a
+  farm's room.
+- **Wire shape.** Both rooms broadcast `chat` → `{author, text, at}`. `author`
+  is the socket session's username, `at` is epoch ms; neither is accepted from
+  the client.
+- **Ephemeral.** Nothing is persisted. A join replays no history, and leaving
+  a room drops that room's player lines from the local feed
+  (`clearPlayerMessages/0`), while `[GRANGE]` notices stay.
+- **Limits.** `Grange.Chat.normalize/1` drops control characters, collapses
+  whitespace, trims, and accepts 1..200 characters. `Grange.Chat.throttle/2`
+  allows 5 sends per 3 s per socket. Errors are short lowercase strings
+  (`"message is empty"`, `"message is too long"`, `"slow down"`) shown in the
+  feed.
+- **Composer.** `Enter` opens the composer (`src/chat/ChatInput.tsx`), `Enter`
+  sends, `Escape` cancels. `E` is the only interact key now; the old
+  `E`/`Enter` alias is gone so Enter can never interact by accident.
+- **Input freeze.** `isChatComposing()` (`src/chat/chatStore.ts`) makes
+  `InputManager` ignore movement/interact keys, and `WalkingScene`,
+  `FarmMapScene`, and `FarmToolInput` freeze the player while the composer is
+  open. Typing never walks the farmer or fires a tool.
+- **Room changes.** `src/chat/chatClient.ts` owns both channels: `socket.ts`
+  binds/unbinds the farm channel as visits start/pause/end, and
+  `useChatRoom(area)` joins/leaves the town room from `FarmMap`. A visitor who
+  travels into town keeps the farm channel for owner-only actions but stops
+  hearing farm chat (`:chat_active` + `intercept(["chat"])`).
+- **Feed.** The feed keeps the last 30 notices and renders the last 5 as
+  `[AUTHOR] text` (or `[GRANGE] text`), fading after 6 s of silence and
+  staying visible while the composer is open.
+
+See `notes/chat.md` for the client flow and test coverage.
+
 ---
 
 ## 6. Repository map
@@ -522,7 +607,7 @@ single-use token machinery backs both email verification and password reset.
 │   ├── auth.ts                ← User/AuthUser/Session types
 │   ├── crops.ts               ← crop registry (single TS source of truth)
 │   ├── farm.ts                ← tile types, grid constants, crop encode/decode
-│   ├── mechanics.ts           ← combo/synergy/mutation tuning
+│   ├── mechanics.ts           ← combo/synergy tuning
 │   └── types.ts               ← channel/wire payload types
 ├── src/
 │   ├── main.tsx / App.tsx     ← bootstrap + routes
@@ -533,6 +618,7 @@ single-use token machinery backs both email verification and password reset.
 │   ├── useSession.ts          ← session resolution
 │   ├── routes/                ← MainMenu, Login, VerifyEmail, ForgotPassword, ResetPassword, Dashboard, RequireAuth
 │   ├── inventory/             ← hotbar, inventory modal, item registry, keys
+│   ├── chat/                  ← room chat client, composer, typing guard
 │   ├── notifications/         ← bottom-left feed store + component
 │   ├── pause/                 ← pause menu overlay + store
 │   └── world/
@@ -546,7 +632,7 @@ single-use token machinery backs both email verification and password reset.
 │       ├── mapData.ts         ← terrain/props/grid/spawn constants
 │       ├── marketplaceData.ts / casinoData.ts
 │       ├── testMode.ts        ← dev-only e2e hooks (boot scene, walk speed)
-│       ├── farmActions.ts     ← pure action resolution + synergy + drops
+│       ├── farmActions.ts     ← pure action resolution + synergy
 │       ├── farmActionRunner.ts← emit farming actions + combo/sweep
 │       ├── combo* / farmCombo ← combo tracker/controller/store/HUD
 │       ├── tileSync / farmSceneTiles / cropLayer
@@ -555,6 +641,7 @@ single-use token machinery backs both email verification and password reset.
 │       ├── farmNpc / farmNpcPosition / npcQuest ← placeholder farmhand
 │       ├── NpcTradeWindow / useNpcTrade / npcStore / npcSocket
 │       ├── marketData / useFarmMarket / MarketWindow / seedShop
+│       ├── realtor* / RealtorWindow ← market-style brewery listing
 │       ├── blackjack*, poker*, roulette*, slots* ← client-side casino games
 │       ├── resources.ts / *Resources.ts ← Excalibur image sources
 │       ├── worldAssets.ts     ← per-scene image groups + lazy loading
@@ -564,9 +651,11 @@ single-use token machinery backs both email verification and password reset.
 │   ├── config/{config,dev,test,prod,runtime}.exs
 │   ├── lib/grange/
 │   │   ├── application.ex     ← supervision + boot migrations
+│   │   ├── admin_bootstrap.ex ← opt-in dev-only admin seed
 │   │   ├── repo.ex            ← Ecto SQLite repo
 │   │   ├── accounts.ex        ← registration/login/sessions/password reset
 │   │   ├── auth_token.ex       ← one-time verify/reset tokens
+│   │   ├── chat.ex             ← chat normalization + burst throttle
 │   │   ├── mailer.ex           ← mail behaviour + templates
 │   │   ├── mailer/{console,mailtrap}.ex ← dev console / Mailtrap adapters
 │   │   ├── farm_store.ex      ← farm transactions, views, tick, broadcasts
@@ -575,19 +664,23 @@ single-use token machinery backs both email verification and password reset.
 │   │   ├── farm.ex            ← pure tile state machine + bounds
 │   │   ├── hub.ex             ← hub area whitelist + position clamping
 │   │   ├── crops.ex           ← Elixir mirror of crop registry/mechanics
-│   │   ├── farm_action.ex     ← action opts + mutation drop roll
+│   │   ├── farm_action.ex     ← action opts + payload normalising
+│   │   ├── farm_catalyst.ex / farm_catalysts.ex ← pending overnight catalysts
+│   │   ├── farm_broadcast.ex  ← farm/lobby/catalyst PubSub fan-out
 │   │   ├── barn.ex / barn_item.ex
+│   │   ├── barn_storage.ex / barn_ledger.ex ← storage map + move into/out of ledgers
 │   │   ├── farm_fences.ex / farm_gates.ex / farm_props.ex
 │   │   ├── farm_gate_actions.ex ← visitor-safe gate toggle
 │   │   ├── npc_quest.ex / npc_quest_record.ex ← farmhand starter quest
+│   │   ├── realtor.ex / brewery.ex / brewing.ex ← real estate + brew batches
 │   │   ├── farm_record.ex / tile.ex / user.ex / session.ex
 │   │   └── farm_fence.ex / farm_gate.ex / farm_prop.ex
 │   ├── lib/grange_web/
 │   │   ├── endpoint.ex        ← socket + static + session + router
 │   │   ├── router.ex          ← /api routes + SPA fallback
 │   │   ├── user_socket.ex     ← token auth in connect params
-│   │   ├── presence.ex        ← ephemeral hub presence tracker
-│   │   ├── channels/{lobby,farm,hub}_channel.ex
+│   │   ├── presence.ex        ← ephemeral hub/farm presence tracker
+│   │   ├── channels/{lobby,farm,hub,chat}_channel.ex
 │   │   └── controllers/{auth,economy,health,page,dev,fallback}_controller.ex
 │   ├── priv/repo/migrations/  ← auto-run on boot
 │   └── test/                  ← ExUnit + support helpers + Credo checks
@@ -600,6 +693,7 @@ single-use token machinery backs both email verification and password reset.
 ### Important note about `notes/`
 
 - `notes/farming-mechanics.md` is the best gameplay reference.
+- `notes/chat.md` documents room chat, the composer, and its tests.
 - `notes/sqlite-plan.md` is a **historical design proposal**. The current
   `FarmStore` is a plain module that reads/writes Ecto directly — it is not the
   write-behind cache described there. Trust the code.
@@ -615,24 +709,34 @@ single-use token machinery backs both email verification and password reset.
 
 | Table | Key columns | Notes |
 | --- | --- | --- |
-| `users` | `id` string PK, `username` unique, `email` unique, `password_hash`, `balance` default 100, `is_admin` default false, `inserted_at` | IDs are 32-char lowercase hex strings. No `updated_at`. |
+| `users` | `id` string PK, `username` unique, `email` unique, `password_hash`, `balance` default 100, `bank_balance` default 0, `bank_interest_at` epoch ms, `is_admin` default false, `inserted_at` | IDs are 32-char lowercase hex strings. No `updated_at`. `bank_interest_at` is nil until the account first touches the bank. |
 | `sessions` | `token_hash` string PK, `user_id` FK → `users.id`, `expires_at`, `inserted_at` | Only the SHA-256 hash is stored. |
-| `farms` | `owner` string PK (username), `tomatoes` legacy integer, `fence_count` default 20, `gate_count` default 2, `storage` JSON map default `{}`, `sprinkler_count` default 0, `is_public` default false, `visitor_edit` default false, timestamps | Owner is the **username**, not `users.id`. Settings default to private/read-only. `storage` is the barn-storage container (`BarnStorage`), separate from `barn_items`. |
+| `farms` | `owner` string PK (username), `tomatoes` legacy integer, `fence_count` default 20, `gate_count` default 2, `storage` JSON map default `{}`, `sprinkler_count` default 0, `is_public` default false, `visitor_edit` default false, timestamps | Owner is the **username**, not `users.id`. Settings default to private/read-only. `storage` is the barn-storage container (`BarnStorage`); deposits move the stack out of its owning ledger (`BarnLedger`), so it is separate from `barn_items` but not a second copy. |
 | `tiles` | `id`, `owner` FK → `farms.owner`, `x`, `y`, `state` string, `crop` string, `planted_at`/`watered_at`/`ready_at`/`tilled_at` integer ms | Unique `(owner, x, y)`. `state` is one of `tilled`, `planted`, `watered`, `ready`. `tilled_at` is set while the tile is bare `tilled` ground so `FarmTick` can revert abandoned soil to grass. |
 | `barn_items` | `owner` FK, `item`, `count` | Unique `(owner, item)`. `item` is a crop id. |
 | `farm_fences` | `owner` FK, `x`, `y` | Unique `(owner, x, y)`. |
 | `farm_gates` | `owner` FK, `x`, `y`, `direction`, `open` | Unique `(owner, x, y)`. `direction` is `horizontal` or `vertical`. |
 | `farm_sprinklers` | `owner` FK, `x`, `y` | Unique `(owner, x, y)`. `(x, y)` is the top-left tile of the watered 2x2; the object is drawn on that 2x2's shared corner. |
-| `farm_props` | `owner` FK, `source_index`, `asset`, `x`, `y`, `carried` | Unique `(owner, source_index)`. Indices map to the starter prop list. |
+| `farm_props` | `owner` FK, `source_index`, `asset`, `x`, `y`, `carried` | Unique `(owner, source_index)`. Indices 0–16 map to the starter prop list; index 100 is the realtor-granted brewery. |
+| `farm_catalysts` | `owner` FK, `item`, `applies_at` integer ms | One pending overnight catalyst per `(owner, item)`. Removed when dawn applies it. |
 | `npc_quests` | `owner` FK, `stage`, `tomatoes_sold`, `lettuce_sold`, `wheat_sold` | One row per farm. `stage` is `intro`, `tomatoes`, `supplies`, or `complete`; counters cap at 10. |
+| `breweries` | `id`, `owner` FK, `property` default `brewery`, `status` default `idle`, `input_item`, `input_count`, `output_item`, `started_at`, `ready_at`, `last_output`, `last_output_at`, `inserted_at` | Unique `(owner, property)`. Ownership marker and one active brew state; the matching `farm_props` row is the placeable brewery. |
 
 All foreign keys cascade on farm delete. `Accounts.reset/0` deletes sessions
 then users; `FarmStore.reset/0` deletes tiles, barn items, fences, gates,
-sprinklers, props, farmhand quests, then farms.
+sprinklers, props, pending catalysts, farmhand quests, then farms.
+`breweries` rows cascade with their farm.
 
 ### 7.2 Wire types (`shared/types.ts`)
 
 ```ts
+/** One line of room-scoped player chat; ephemeral, never persisted. */
+export interface ChatLine {
+  author: string; // server session username
+  text: string;   // 1..200 chars, whitespace collapsed
+  at: number;     // epoch ms, server-stamped
+}
+
 export type FarmTileState = "tilled" | "planted" | "watered" | "ready";
 
 export interface FarmTile {
@@ -675,7 +779,6 @@ export type FarmAction = {
   y: number;
   crop?: CropId;                       // plant only
   tool?: "hand" | "scythe";            // harvest only
-  comboMutationMultiplier?: number;    // 1 or 1.5
 };
 ```
 
@@ -703,6 +806,24 @@ export interface NpcQuestStatus {
 
 It arrives in the `farm:<owner>` join reply (owner only) and in every
 `npcIntroSeen` / `npcSell` ack.
+
+`BreweryStatus` rides on `ActiveFarm.brewery`:
+
+```ts
+export interface BreweryStatus {
+  status: "idle" | "brewing";
+  input_item: string | null;   // wheat, tomato, or lettuce
+  input_count: number;         // 0 or 10
+  output_item: string | null;  // beer, tomato_juice, or lettuce_juice
+  started_at: number | null;
+  ready_at: number | null;
+  last_output: string | null;
+  last_output_at: number | null;
+}
+```
+
+`breweryAction` acks return `{brewery, barn}` and the server also broadcasts a
+full `farmUpdate`.
 
 ### 7.3 Coordinates, units, and grids
 
@@ -758,9 +879,9 @@ The authoritative TS registry is `shared/crops.ts`; the Elixir mirror is
 | Wheat | `wheat` | standard | 5 | 2 | 4 | scythe only | 1 | — | pack |
 | Lettuce | `lettuce` | standard | 5 | 4 | 7 | hand or scythe | 1 | — | moisture |
 | Tomato | `tomato` | standard | 5 | 8 | 5 | hand or scythe | 2 | 2 | space |
-| Midas Wheat | `midas_wheat` | rare | 4 | drop only | 10 | scythe only | 1 | — | pack |
-| Frost-Crisp Lettuce | `frost_lettuce` | rare | 4 | drop only | 15 | hand or scythe | 1 | — | moisture |
-| Sun-Burst Tomato | `sunburst_tomato` | rare | 3 | drop only | 8 | hand or scythe | 3 | 1 | space |
+| Midas Wheat | `midas_wheat` | rare | 4 | catalyst only | 30 | scythe only | 1 | — | pack |
+| Frost-Crisp Lettuce | `frost_lettuce` | rare | 4 | catalyst only | 45 | hand or scythe | 1 | — | moisture |
+| Sun-Burst Tomato | `sunburst_tomato` | rare | 3 | catalyst only | 24 | hand or scythe | 3 | 1 | space |
 
 Hand-harvest vs scythe:
 
@@ -781,7 +902,7 @@ Hand-harvest vs scythe:
   server tick nor the client applies it yet (see gaps).
 - **Tomato / Sun-Burst — Space-Hungry:** −20% growth if touching another
   tomato-family crop; +15% if touching lettuce.
-- Positive synergy for mutation rolls:
+- Positive synergy rules (still used by the pure grid helpers):
   - wheat: ≥2 adjacent growing wheat-family crops
   - lettuce: watered/ready and at least one growing neighbor
   - tomato: no tomato neighbors and ≥1 lettuce neighbor
@@ -789,15 +910,14 @@ Hand-harvest vs scythe:
 ### 8.3 Combo system
 
 The combo tracker is **client-side** (`src/world/comboTracker.ts` +
-`ComboController`). Only a boolean-ish mutation multiplier is sent to the
-server.
+`ComboController`). Combo state is not sent to the server anymore.
 
 | Streak | Window | Perk |
 | ---: | --- | --- |
 | 1–4 | 1.5s (plus a one-time +0.4s on hotbar swap) | Tracks streak; badge appears at 3+ |
 | 5–9 | 1.5s | +10% walk speed on farm tiles |
 | 10–14 | 1.5s | 15% chance to spread a water/scythe action to one valid orthogonal neighbor |
-| 15+ | 1.5s | 1.5× rare mutation seed drop multiplier |
+| 15+ | 1.5s | Tracks the highest tier (currently cosmetic; rare crops come from catalysts) |
 
 Higher tiers keep lower-tier perks: 15+ still has the speed bonus and the
 spread chance. `comboTier` picks one label, but `comboPerks` returns them all.
@@ -805,23 +925,33 @@ spread chance. `comboTier` picks one label, but `comboPerks` returns them all.
 Tuning lives in `shared/mechanics.ts` (and is mirrored in `Crops` where the
 server needs it).
 
-### 8.4 Rare mutation drops
+### 8.4 Rare-crop catalysts
 
-Rolled on a mature **standard** crop harvest:
+Standard crops no longer roll rare seeds on harvest. Three consumable items now
+queue an overnight transformation for the player's own farm:
 
-```
-chance = (0.0015 + (synergyActive ? 0.0025 : 0)) * comboMultiplier
-```
+| Catalyst | Standard crop | Rare result |
+| --- | --- | --- |
+| Blizzard Vial | Lettuce | Frost-Crisp Lettuce |
+| Gilded Dust | Wheat | Midas Wheat |
+| Sun Shard | Tomato | Sun-Burst Tomato |
 
-`comboMultiplier` is `1.5` at combo 15+, else `1.0`. Maximum is `0.006` (0.6%).
+Using one consumes it from the owner's `player_items` ledger and inserts a
+`farm_catalysts` row. `FarmCatalysts.next_dawn_ms/1` targets the next day start;
+`FarmStore.tick/1` applies due rows, and a successful sleep calls
+`FarmStore.apply_dawn_catalysts/0` immediately. Applying rewrites every matching
+planted/watered/ready tile to the rare crop, preserving its state and timing
+while resetting the harvest count to the rare crop's full count.
 
-- The **server** rolls in `FarmAction.mutation_drops/5`, persists the drop in the
-  actor's seed inventory, and returns the item ids in the `farmAction` ack.
-- The client does not roll; it reads `drops` from the ack and shows a
-  "Rare <name>!" notice.
-- Sun-Burst Tomato declares a separate 10% bonus seed (`tomato-seed`) in the
-  registry, but nothing rolls it: the server harvest path ignores it and the
-  client has no local harvest simulation.
+The client uses a catalyst by right-clicking its inventory stack or selecting it
+in the hotbar and clicking the world. The server acks with the authoritative
+catalyst counts and broadcasts `catalystApplied` once the dawn transformation
+runs. Catalysts are dev/admin-only for now: admins are granted all three on
+lobby join, and the dev-only `POST /api/dev/item` / `POST /api/dev/dawn` routes
+support manual and e2e testing. Admins also get a temporary creative spawner in
+the inventory modal, backed by `POST /api/admin/item`, to re-grant catalysts and
+other items without reloading. Old rare seed items still exist and can be
+planted if held, but nothing drops them anymore.
 
 ### 8.5 Fences, gates, and props
 
@@ -829,12 +959,18 @@ chance = (0.0015 + (synergyActive ? 0.0025 : 0)) * comboMultiplier
 - Owners place them from the hotbar: Gate = slot 5/key `5`, Fence = slot
   6/key `6`, Shovel = slot 7/key `7`.
 - Default supply: 20 fences, 2 gates; tracked on `farms.fence_count` /
-  `farms.gate_count`.
+  `farms.gate_count`. The hotbar mirrors that supply; when it hits zero the
+  stack leaves the inventory (no zero-count "phantom" icon), and the next
+  hardware purchase refills the first free slot.
+- Fence posts sit on tile corners, including the outer corners of the owned
+  land (`x minColumn..maxColumn+1`, `y minRow..10`). The bottom-center HUD only
+  makes the hotbar clickable so the southern border stays reachable behind the
+  status readout.
 - Rails are derived from neighboring posts. Placing or removing any post
   re-aims adjacent gates: horizontal neighbor wins, then vertical, then
   horizontal default.
 - A closed gate blocks like a fence; an open gate removes only the rail it
-  covers. Anyone (including visitors) within 90px can press `E`/`Enter` to
+  covers. Anyone (including visitors) within 90px can press `E` to
   toggle a gate.
 - Shoveling a fence/gate returns it to the owner's supply. Shoveling a movable
   prop puts it in `prop_inventory`.
@@ -862,6 +998,11 @@ chance = (0.0015 + (synergyActive ? 0.0025 : 0)) * comboMultiplier
   farm's supply counts) and sells the basic tools (hoe, watering can, scythe,
   shovel) as one-off purchases. The tools read as "Owned" because the starter
   hotbar already grants them.
+- The hardware store's **Materials** tab sells wood planks ($20), stone ($15),
+  and nails ($5). They are account-level `inventory_items` ledger rows, not farm
+  supply counts, and each stack holds 99; a 100-nail brewery order therefore
+  spans two stacks. Materials can be bought while visiting another farm because
+  they belong to the signed-in account.
 
 ### 8.6 Farm visibility and visitor editing
 
@@ -873,7 +1014,7 @@ Each farm row carries two flags, both defaulting to off:
   re-reads it on every action, so revoking it blocks the next action
   immediately (there is no push that evicts an in-flight request).
 
-The owner opens the `HouseMenu` with `E`/`Enter` within `FARM_HOUSE_REACH` of
+The owner opens the `HouseMenu` with `E` within `FARM_HOUSE_REACH` of
 the farmhouse and toggles both flags through `updateSettings`.
 
 What visitors may do while `visitor_edit` is on:
@@ -885,10 +1026,10 @@ What visitors may do while `visitor_edit` is on:
 Regardless of editing, visitors may walk around and toggle gates. Selling
 produce, buying livestock, the bank, fishing, and settings are owner-only.
 
-Ownership of the farm state is shared, but seed spending and rare mutation
-drops follow the **actor**, while harvested produce goes to the **owner's**
-barn. `FarmChannel` authorizes against the persisted flags; the client
-`canEditFarm()` helper is only the UI gate.
+Ownership of the farm state is shared, but seed spending follows the **actor**,
+while harvested produce goes to the **owner's** barn. `FarmChannel` authorizes
+against the persisted flags; the client `canEditFarm()` helper is only the UI
+gate.
 
 Private farms are omitted from the dashboard's open-farm list and from the
 train destination menu. They are hidden, not shown as locked rows.
@@ -914,7 +1055,30 @@ the client repaints it as grass.
 - The server owns the rule; the client only repaints what `farmUpdate`
   delivers.
 
-### 8.8 Farmhand starter quest
+### 8.8 Bank interest
+
+Money left in the savings bank grows. `Grange.BankInterest` owns the rule and
+`Grange.Bank` applies it.
+
+- The daily rate rises with the deposited balance and is **capped at 10%**.
+  Tiers (minimum balance → percent per day): `$0 → 1%`, `$100 → 2%`,
+  `$500 → 4%`, `$2,000 → 7%`, `$10,000 → 10%`. The highest matching tier wins.
+- Interest compounds once per **whole day** of wall-clock time
+  (`:bank_day_ms`, 24 hours by default). Interest for a partial day is held over,
+  not lost.
+- Accrual is **lazy and server-authoritative**: there is no per-user timer.
+  `Bank.transfer/3` and `Bank.view/1` compound every whole day that has elapsed
+  since `users.bank_interest_at` and persist the new balance, so a player earns
+  for the time they were away even if they only open the bank once.
+- A nil `bank_interest_at` (fresh account) starts the clock without
+  back-dating interest, and a transfer never resets the clock, so a deposit made
+  mid-day keeps its elapsed fraction.
+- `/api/bank/balance` returns `{balance, bank_balance, interest_rate, next_tier}`
+  and both bank endpoints apply interest before replying. The teller overlay
+  shows the current daily rate and the next tier. `next_tier` is `nil` at the cap.
+- The rates live only in Elixir; the client displays what the server sends, so
+  there is no TS mirror to keep in sync.
+### 8.9 Farmhand starter quest
 
 A placeholder farmhand (a plain brown rectangle named "Walt") stands beside the
 owner's farmhouse and runs a two-stage selling tutorial. He is owner-only: his
@@ -931,8 +1095,8 @@ quest state rides on the `farm:<owner>` join reply as `npc`, and visitors get
   his thanks gets its own client-only screen (dismissed with Esc, ×, or "Got
   it") before the lettuce/wheat menu appears.
 - Stage `supplies`: he wants ten lettuce and ten wheat, sold one batch at a
-  time, and sells repeatable ten-seed bundles at market price (40 GC lettuce,
-  20 GC wheat). Both hand-ins advance to `complete`.
+  time, and sells repeatable ten-seed bundles at market price (60 GC lettuce,
+  30 GC wheat). Both hand-ins advance to `complete`.
 - Stage `complete`: he delivers the "meet me at the market" line and the
   rectangle disappears. There is no marketplace cameo yet.
 
@@ -941,6 +1105,88 @@ Rules live in `Grange.NpcQuest` (server, authoritative) and `src/world/npcQuest.
 never moves quest counters or barn counts itself. `FarmNpc` follows the live
 farmhouse prop position (`x + 145, y + 40`) and hides when the house is packed
 into the inventory. See `notes/npc-tutorial.md`.
+
+### 8.10 World clock and day/night
+
+A full day/night cycle lasts 36 real minutes: 24 minutes of day and 12 of night.
+`Grange.WorldClock` (started in `Application`; broadcasts disabled in tests via
+`:start_world_clock`) is authoritative and treats cycle time `0` as dawn. It
+pushes a `worldTime` snapshot to the `lobby` every second, and the lobby join
+reply plus every farm view also carry a `time` snapshot. The client stores it in
+`useGameStore.worldTime` and extrapolates with `cycleTimeNow` from
+`shared/mechanics.ts`; those constants mirror `Grange.DayNight`.
+
+- `src/world/LightingOverlay.tsx` tints and lights every scene from the clock.
+- At night the pause menu offers "Sleep Until Morning": a solo player skips the
+  night immediately, otherwise `Grange.SleepVotes` runs a farm-wide vote. A skip
+  resets the clock to dawn and applies due catalysts.
+- `src/world/WorldClock.tsx` is the top-right HUD clock, rendered in every world
+  area. It shows the in-game time, `Day`/`Night`, and a Dusk/Dawn countdown.
+  `worldClockReading` maps the 24-minute day to 06:00-22:00 and the 12-minute
+  night to 22:00-06:00, so both phases advance at the same 40 in-game minutes
+  per real minute. There is no day counter yet.
+- Tests: `src/world/dayNight.test.ts`, `backend/test/grange/day_night_test.exs`.
+
+### 8.11 Realtor and brewery construction
+
+The marketplace has a realtor building east of the hardware store, joined to the
+shop lane by the column-26 path. Walking up and pressing `E` opens the
+`RealtorWindow` directly, the same way the seed, produce, and hardware stalls
+open their market windows; there is no separate interior scene. The only
+listing is the **Brewery**:
+
+- cost: 20 wood planks, 20 stone, 100 nails, and 5,000 Grangecoin;
+- all four are checked atomically by `Grange.Realtor.build/2`, which spends the
+  account ledger and coin, inserts a `breweries` row, and grants a carried
+  `brewery` prop (source index 100) in the owner's `farm_props`;
+- an account can own one brewery, and the window shows a `BUILT` badge on later
+  visits.
+
+The client never deducts materials itself: the `/api/realtor/build` response
+returns the authoritative balance/materials/owned/prop-inventory state, which
+the window applies to the wallet and inventory. The brewery is a normal
+movable building: select it from the hotbar and place it on the owner's home
+farm. Its dig/place actions are owner-only even when `visitor_edit` is on, so a
+visitor cannot move it.
+
+Once placed, standing within `BREWERY_REACH` (150px) of its base and pressing
+`E` opens the `BreweryWindow`. The owner can insert 10 standard wheat, tomato,
+or lettuce from the barn; rare mutant crops are rejected with an explanation.
+`Start brew` records `started_at`/`ready_at` (`Grange.Brewing.brew_ms/0`, one
+hour in normal play, shortened by `GRANGE_BREW_MS` in e2e). The farm tick calls
+`Brewing.finish_due/1`, which adds one finished drink to the barn and clears the
+batch. Outputs are `beer`, `tomato_juice`, and `lettuce_juice`; `barnSync`
+mirrors them into the inventory. Brewery actions are owner-only channel events.
+
+### 8.12 Barn storage
+
+Clicking the barn (or pressing `E` beside it) opens `BarnWindow`, a container
+backed by `farms.storage`. Shift-click a stack in either panel to move it across
+(player inventory → storage, storage → player inventory); drag also works, and a
+plain click on a stored stack takes it back. Hotbar and grid slots are
+equivalent. The container holds at most 24 distinct items and 999 of one item.
+Barn actions are owner-only channel events.
+
+Storage is a **move, not a copy**. `Grange.BarnStorage` applies each action in
+one transaction and `Grange.BarnLedger` takes the stack out of the container
+that authoritatively owns it:
+
+| Item | Moves out of / back into |
+| --- | --- |
+| seeds, materials | `inventory_items` (`Inventory.take/add`) |
+| produce, drinks | `barn_items` (`Barn.remove/add`) |
+| rods, fish | `player_items` (`PlayerItems.remove/add`) |
+| livestock | `farms.animals` |
+| fences, gates, sprinklers | `farms.fence_count` / `gate_count` / `sprinkler_count` |
+| tools | nothing (the saved layout is the record) |
+| buildings, decor, brewery | refused — their `farm_props` row is the spot |
+
+A stored stack is therefore not re-added by the client's inventory mirrors
+(`barnSync`, `useFarmObjectInventory`, the seed ledger), and it cannot be spent
+while it sits in storage. On withdrawal the farm broadcast puts mirrored items
+(farm `kind` `crop`, `drink`, `animal`, or `fence`/`gate`/`sprinkler`) back into
+the inventory; `useBarnStorage` only adds the non-mirrored items itself, so the
+stack cannot double.
 
 ---
 
@@ -1092,6 +1338,8 @@ reason (the repo already has one for a deliberate hook dependency).
   - `GRANGE_GROW_MS=100` → `Farm.grow_ms/0`: a crop ripens in 100ms, not 10s.
   - `GRANGE_TICK_MS=100` → the `FarmTicker` sweep interval, so a watered crop is
     ready on the next sweep instead of the next second.
+  - `GRANGE_BREW_MS=100` → `Brewing.brew_ms/0`: a brewery batch finishes on the
+    next sweep instead of after an hour.
   - `GRANGE_FAST_HASH=1` → the cheap Argon2 parameters `test.exs` uses. The
     suite registers ~50 accounts, and production hashing is a measurable slice
     of that.
@@ -1140,6 +1388,12 @@ reason (the repo already has one for a deliberate hook dependency).
   failure. `waitForHubPeer`/`waitForHubPeerGone` read `data-hub-peers`;
   `waitForFarmPeer`/`waitForFarmPeerGone` read `data-farm-peers`; the house
   menu uses `house-menu` / `house-visibility-toggle` / `house-edit-toggle`.
+- Chat helpers live in `e2e/support/chat.ts`: `openChat` presses Enter,
+  `sendChat` types and sends, and `expectChatLine` / `expectNoChatLine` /
+  `expectChatCleared` / `expectGameNotice` read the feed's `[AUTHOR] text`
+  lines. `chat.spec.ts` covers town rooms across deep-linked areas, farm
+  delivery, leaving a room, the typing freeze, and `[GRANGE]` notices. It uses
+  `test.setTimeout(240_000)` because the farm case rides the train twice.
 - One spec file per feature, not per overlay: `casino.spec.ts` is four
   deep-linked tests (one per table), not four files that each re-walk the
   world.
@@ -1147,12 +1401,13 @@ reason (the repo already has one for a deliberate hook dependency).
 - `pnpm test:e2e` runs `vite build` first. If you changed frontend code, do not
   run Playwright without rebuilding.
 - The suite runs `fullyParallel` with **2 workers by default**
-  (`workers: Number(process.env.E2E_WORKERS ?? 2)`), and CI pins `E2E_WORKERS=1`.
-  The larger farm/marketplace scenes saturate the 4-vCPU runner; even two
-  workers drop clicks/keys in movement-heavy specs. A faster local machine
-  started at its own core count just saturates the CPU and makes every walk
-  slower than it is with one. The per-test timeout is 90s (the longest paths,
-  like the casino, set their own larger budget; the heaviest farm specs use
+  (`workers: Number(process.env.E2E_WORKERS ?? 2)`); CI keeps the same two
+  workers so the canvas-heavy walks stay reliable on the runner. A faster local
+  machine started at its own core count just saturates the CPU and makes every
+  walk slower than it is with two; raise `E2E_WORKERS` to experiment. CI retries
+  a failed test once to absorb a slow-runner walk timeout that is unrelated to
+  the change. The per-test timeout is 90s (the longest paths, like the casino,
+  set their own larger budget; the heaviest farm specs use
   `test.setTimeout(150_000)`, and farm multiplayer uses 240_000).
 
 ### 10.4 CI
@@ -1165,7 +1420,7 @@ reason (the repo already has one for a deliberate hook dependency).
 4. Install Chromium.
 5. `pnpm check` (lint, Vitest, ExUnit, build).
 6. `pnpm test:e2e:run` (Playwright only). `pnpm check` already ran `pnpm build`,
-   so the e2e step must not rebuild; CI also sets `E2E_WORKERS=1`.
+   so the e2e step must not rebuild; CI also sets `E2E_WORKERS=2`.
 
 The required status check name is **`test`**; renaming the job silently
 removes the required check from the ruleset. There is also a `secrets` job that
@@ -1179,7 +1434,7 @@ runs Gitleaks.
 
 1. Add the id to `CropId` and a full entry to `CROPS` in `shared/crops.ts`
    (stage filenames, harvested sprite, seed id, costs, harvest tool, harvests,
-   regrow stage, synergy, mutation/bonus fields).
+   regrow stage, synergy, and any bonus fields).
 2. Add the matching stage list and entry to `@crops` in
    `backend/lib/grange/crops.ex`. Keep names, costs, tools, harvest counts, and
    synergy identical.
@@ -1310,12 +1565,11 @@ runs Gitleaks.
    hard-code 5.
 8. **`farms.tomatoes` is legacy.** Harvests write `barn_items`; `view.tomatoes`
    is derived from `barn["tomato"]`. Do not add new writes to the column.
-9. **Rare mutation seeds are server-rolled.** `FarmStore` persists drops in the
-   actor's inventory and returns them in the `farmAction` ack; the client only
-   displays them. Do not re-add a client-side roll.
-10. **The combo tracker is client-only.** The server receives only
-    `comboMutationMultiplier` (1 or 1.5) and maps it to combo count 15 for the
-    drop formula.
+9. **Rare crops come from catalysts.** Standard harvests no longer roll rare
+   seeds. `FarmCatalysts` consumes the owner's catalyst and transforms matching
+   tiles at dawn; old rare seed items remain plantable but drop nowhere.
+10. **The combo tracker is client-only.** No combo state is sent with farm
+    actions; the 15+ tier is currently cosmetic.
 11. **Passive watering / moisture retention is not modeled at all.** `Crops`
     exposes `passive_water` and the client registry exposes the decay
     multiplier, but `FarmStore` does not water neighbors on a tick and the
@@ -1327,7 +1581,13 @@ runs Gitleaks.
 14. **Timestamps are wall-clock epoch milliseconds** (`System.system_time/1`),
     not `DateTime`, for tile deadlines. Sessions use `DateTime` in the DB.
 15. **Migrations run on boot.** Adding a migration is enough for dev/test/prod;
-    do not add a separate release migrate step.
+    do not add a separate release migrate step. Every migration needs a
+    **unique** version: two files with the same timestamp make Ecto raise
+    "migration version ... is duplicated", and a database that ran one of them
+    silently skips the other. On Windows `mix` copies `backend/priv` into
+    `backend/_build/<env>/lib/grange/priv` without pruning, so a renamed or
+    deleted migration lingers there until you delete that copy (or run
+    `mix clean`).
 16. **`/api/reset` only exists in dev/test** (`enable_test_routes`). E2E boots
     with `MIX_ENV=dev`.
 17. **The ticker is off in tests** (`start_ticker: false`). Call
@@ -1336,8 +1596,12 @@ runs Gitleaks.
     `backend/priv/static/index.html`; `pnpm test:e2e` builds first.
 19. **`vite preview` intentionally mirrors the dev proxy.** Keep both proxy
     blocks in `vite.config.ts` in sync.
-20. **Admin inventory is client-side.** `is_admin` only triggers
-    `grantAllItems()` on sign-in. There is no server-side item authorization.
+20. **Admin inventory is client-side, admin authorization is not.** `is_admin`
+    triggers `grantAllItems()` on sign-in, and the creative spawner's
+    `/api/admin/item` endpoint checks the flag before persisting items. Server
+    authorization must use `Accounts.admin?/1`; never trust an `is_admin` flag
+    copied onto a socket or sent by a client. Automatic admin creation is off
+    unless `start_admin` is true in development.
 21. **The server trusts balance deltas.** `POST /api/economy/transaction`
     accepts any integer delta from a logged-in user. Do not treat it as a
     secure economy authority.
@@ -1383,9 +1647,9 @@ runs Gitleaks.
 36. **Visibility and editing are different gates.** `is_public` only controls
     new joins; `visitor_edit` controls actions and is re-read per action.
     Turning a farm private never disconnects current visitors.
-37. **Visitor actions are actor-aware.** Seeds and mutation drops belong to the
-    acting user; harvested produce belongs to the farm owner. Do not collapse
-    actor and owner when adding a new action.
+37. **Visitor actions are actor-aware.** Seeds belong to the acting user;
+    harvested produce belongs to the farm owner. Do not collapse actor and
+    owner when adding a new action.
 38. **Never use Excalibur's `delta` for gameplay timing.** The engine clock
     rewrites any frame longer than 200ms to 1ms, so a starved browser plays in
     slow motion (a 2s train ride or a walk across the farm can take minutes).
@@ -1404,6 +1668,29 @@ runs Gitleaks.
     `GLIBC_2.43`, `beam.smp` refused to start, and every deploy failed its
     health check while nginx served 502. Do not switch the deploy workflows
     back to `ubuntu-latest`; pick the newest image the hosts can load.
+41. **Chat is room-scoped and ephemeral.** Farm chat rides `farm:<owner>` and
+    is filtered per socket by `:chat_active`; every non-farm area shares
+    `chat:town`. Never broadcast chat on `lobby` or `hub:*`, never persist it,
+    and never replay it on join. Leaving a room clears that room's player
+    lines but keeps `[GRANGE]` notices.
+42. **Enter opens chat; `E` is the only interact key.** Do not reintroduce
+    `Enter` as an interact alias, and keep `isChatComposing()` in every input
+    path (`InputManager`, `WalkingScene`, `FarmMapScene`, `FarmToolInput`) so
+    typing never walks, interacts, or fires a tool.
+43. **The server owns chat identity and pacing.** Author and `at` come from the
+    session/clock, never the payload, and `Grange.Chat` enforces the 200-char
+    cap and the 5-per-3s burst limit. The client only displays ack errors.
+44. **Materials are account-level ledger items, not farm supplies.** Wood
+    planks, stone, and nails live in `inventory_items` beside seeds; they are
+    spent by `Grange.Realtor`, not by farm channels. Their total is allowed to
+    exceed 99 (a brewery needs 100 nails) and the layout stores them across
+    multiple 99-item stacks. A hardware purchase from a guest farm still updates
+    the signed-in account, not the visited farm.
+45. **The brewery is a purchased prop, not a farm-supply count.** The realtor
+    grants a carried `farm_props` row at source index 100; placing and digging
+    it uses the normal movable-prop flow. `FarmProps.owner_only?/1` routes those
+    actions through `authorize_owner`, so visitors and admins cannot move it even
+    on an editable farm.
 
 ---
 
@@ -1433,14 +1720,22 @@ them silently as part of an unrelated change; mention them in the PR.
 
 - Settings, whitelist management, and some market tabs (`tools`, `train`) are
   stubs.
-- Rare mutation seeds are persisted server-side, but Sun-Burst Tomato's extra
-  10% seed is declared and never rolled.
+- Brewery outputs (`beer`, `tomato_juice`, `lettuce_juice`) have no market
+  listing yet, so they can be owned but not sold.
+- Sun-Burst Tomato's extra 10% bonus seed is declared in the registry, but
+  harvests no longer roll any rare/bonus seeds.
+- Rare-crop catalysts are dev/admin-only for now (no market or drop source);
+  admins get all three on lobby join and e2e uses the dev grant route.
 - Server-side passive watering for Frost-Crisp Lettuce is not implemented, and
   nothing else models it either (the old client-local simulation is gone).
 - Server growth calculation does not include lettuce moisture retention; the
   registry constant exists but no code path applies it.
 - `FarmStore` uses direct Ecto reads/writes; `notes/sqlite-plan.md`’s
   write-behind cache design is outdated.
+- Storing every hotbar/grid item empties the saved layout, so
+  `Inventory.ensure_layout/1` recreates the starter tools on the next fetch;
+  those tools reappear in the inventory while a copy still sits in barn storage.
+  Storing everything is not a supported state yet.
 - `farms.tomatoes` remains for compatibility and is read by the dashboard and
   farm HUD.
 - `FARM_HARVEST_YIELD` and `Farm.harvest_yield/0` are dead constants.
@@ -1461,6 +1756,12 @@ them silently as part of an unrelated change; mention them in the PR.
 - Hub presence is per area: a player in the casino is invisible to players in
   the marketplace, and players on their farms are in no hub at all.
 - Farm presence is cosmetic only: no collision, chat, emotes, or persistence.
+- Chat has no history, moderation, mute, or report tools, and nothing is
+  persisted; a reload loses every line. The burst limit is per socket process,
+  so reconnecting resets it, and a player who leaves a room can no longer see
+  it at all (there is no scrollback).
+- Chat is not available on the dashboard, login, or main menu; the composer
+  only exists in the world HUD.
 - A private farm can still be reached by someone already inside; there is no
   kick and no in-place reconnect, and the client keeps the old snapshot.
 - Turning `visitor_edit` off blocks the next action but does not cancel one
@@ -1474,6 +1775,7 @@ them silently as part of an unrelated change; mention them in the PR.
 
 - `README.md` — setup, database location, tests, deploy.
 - `notes/farming-mechanics.md` — crop/mechanic reference and asset mapping.
+- `notes/chat.md` — room chat, composer, throttling, and tests.
 - `notes/hub-multiplayer.md` — hub channel, presence, rendering, tuning.
 - `notes/farm-multiplayer.md` — farm settings, visitor rules, farm presence.
 - `notes/npc-tutorial.md` — farmhand quest stages, prices, and test hook.

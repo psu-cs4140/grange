@@ -1,4 +1,7 @@
 import type * as ex from "excalibur";
+import { catalystForItem } from "../../shared/crops";
+import { isChatComposing } from "../chat/chatStore";
+import { activateCatalyst } from "../inventory/catalystUse";
 import { farmToolForItem } from "../inventory/items";
 import { isInventoryBlockingInput } from "../inventory/inventoryStore";
 import { useGameStore } from "../store";
@@ -63,10 +66,16 @@ export class FarmToolInput {
 		pointers.primary.on("down", (evt) => {
 			if (this.disabled()) return;
 			const item = selectedFarmItem();
+			if (item && catalystForItem(item)) {
+				activateCatalyst(item);
+				return;
+			}
 			if (this.host.barn.handleClick(evt.worldPos, item, this.host.farmProps)) return;
 			const farm = useGameStore.getState().activeFarm;
 			if (item && isMovablePropAsset(item) && farm) {
 				if (!this.mayMoveProps()) return this.host.reportReadOnly();
+				if (item === "brewery" && useGameStore.getState().username !== this.host.owner)
+					return this.host.report("Only the farm owner can place the brewery.");
 				if ((farm.prop_inventory[item] ?? 0) > 0)
 					this.host.placement.start(item, evt.worldPos, this.host.player.pos, farm);
 				else this.host.report(`No ${item} in inventory.`);
@@ -142,7 +151,9 @@ export class FarmToolInput {
 	}
 
 	private disabled(): boolean {
-		return this.host.isDeactivated() || isInventoryBlockingInput();
+		return (
+			this.host.isDeactivated() || isInventoryBlockingInput() || isChatComposing()
+		);
 	}
 
 	applyAt(worldPos: ex.Vector): void {
@@ -160,6 +171,14 @@ export class FarmToolInput {
 		const item = selectedFarmItem();
 		this.host.updateHover(worldPos);
 
+		const farm = useGameStore.getState().activeFarm;
+		// Report an empty gate stack before reach: a depleted hold should say so
+		// instead of blaming the distance. Permissions still win on read-only
+		// farms.
+		if (item === "gate" && farm && farm.gate_count <= 0 && this.host.canEdit()) {
+			this.host.report("No gates left in inventory.");
+			return;
+		}
 		if (!withinInteractionRange(this.host.player.pos, worldPos)) {
 			this.host.report("Too far away to reach that.");
 			return;
