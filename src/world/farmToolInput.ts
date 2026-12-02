@@ -210,7 +210,7 @@ export class FarmToolInput {
 				this.host.report("Only the farm owner can pick up animals.");
 				return;
 			}
-			pickupAnimal(this.host.owner, clickedAnimal.species, clickedAnimal.x, clickedAnimal.y,
+			pickupAnimal(this.host.owner, clickedAnimal.species, clickedAnimal.x, clickedAnimal.y, clickedAnimal.id,
 				(message) => this.host.report(message));
 			return;
 		}

@@ -25,6 +25,7 @@ defmodule GrangeWeb.FarmChannel do
     BarnStorage,
     Brewing,
     Chat,
+    FarmAnimals,
     FarmGateActions,
     FarmPresence,
     FarmProps,
@@ -105,6 +106,20 @@ defmodule GrangeWeb.FarmChannel do
       nil -> {:reply, {:error, %{error: "not logged in"}}, socket}
       _user -> gate_act(socket, socket.assigns[:owner], action)
     end
+  end
+
+  @impl true
+  def handle_in("animalCheckpoint", step, socket) do
+    authorize_owner(socket, fn owner ->
+      case FarmAnimals.checkpoint(owner, step) do
+        {:ok, position} ->
+          broadcast_from!(socket, "animalPosition", position)
+          {:reply, {:ok, position}, socket}
+
+        {:error, reason} ->
+          {:reply, {:error, %{error: reason}}, socket}
+      end
+    end)
   end
 
   @impl true
@@ -273,8 +288,8 @@ defmodule GrangeWeb.FarmChannel do
   # Farm actions require owner or an enabled visitor-edit flag.
   defp act(socket, owner, actor, action) do
     case FarmStore.action(owner, action, actor) do
-      {:ok, _farm} ->
-        {:reply, {:ok, %{seeds: Inventory.seeds(actor)}}, socket}
+      {:ok, farm} ->
+        {:reply, {:ok, %{seeds: Inventory.seeds(actor), animals: farm.animals}}, socket}
 
       {:error, reason} ->
         reply = %{error: reason, seeds: Inventory.seeds(actor)}

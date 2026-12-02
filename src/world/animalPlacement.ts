@@ -29,8 +29,8 @@ export function placeAnimal(owner: string, animal: AnimalId, x: number, y: numbe
 		report(result.ok ? `${animal} placed on your farm.` : result.error ?? `Could not place ${animal}.`));
 }
 
-export function pickupAnimal(owner: string, animal: AnimalId, x: number, y: number,
+export function pickupAnimal(owner: string, animal: AnimalId, x: number, y: number, id: number,
 	report: (text: string) => void): void {
-	emitFarmAction(owner, { kind: "remove_animal", x, y }, (result) =>
+	emitFarmAction(owner, { kind: "remove_animal", x, y, animal_id: id }, (result) =>
 		report(result.ok ? `${animal} returned to inventory.` : result.error ?? `Could not pick up ${animal}.`));
 }

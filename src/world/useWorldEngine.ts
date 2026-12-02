@@ -35,6 +35,7 @@ interface WorldEngineOptions {
 	setArea: (area: WorldArea) => void;
 	setHud: Dispatch<SetStateAction<FarmHudSnapshot>>;
 	setEngineReady: (ready: boolean) => void;
+	setEngineError: (failed: boolean) => void;
 	setMarket: (market: MarketId) => void;
 }
 
@@ -73,6 +74,7 @@ export function useWorldEngine(
 		setArea,
 		setHud,
 		setEngineReady,
+		setEngineError,
 		setMarket,
 		setMarketMessage,
 		selectAnimal,
@@ -95,6 +97,7 @@ export function useWorldEngine(
 
 		let cancelled = false;
 		setEngineReady(false);
+		setEngineError(false);
 		const engine = new ex.Engine({
 			canvasElement: canvas,
 			viewport: { width: MAP_WIDTH, height: MAP_HEIGHT },
@@ -130,7 +133,6 @@ export function useWorldEngine(
 		scene.onFarmUpdate = (snapshot) => {
 			if (cancelled) return;
 			setHud(snapshot);
-			setEngineReady(true);
 		};
 		sceneRef.current = scene;
 		engine.addScene("farm-map", scene);
@@ -224,6 +226,8 @@ export function useWorldEngine(
 			if (cancelled) return;
 			setEngineReady(true);
 			preloadWorldResources(bootScene);
+		}).catch(() => {
+			if (!cancelled) setEngineError(true);
 		});
 
 		return () => {
@@ -252,6 +256,7 @@ export function useWorldEngine(
 		setArea,
 		setHud,
 		setEngineReady,
+		setEngineError,
 		setMarket,
 		setMarketMessage,
 		selectAnimal,

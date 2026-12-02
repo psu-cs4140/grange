@@ -265,8 +265,8 @@ defmodule Grange.FarmStore do
   defp mutate(owner, _actor, :place_animal, x, y, opts),
     do: FarmAnimals.place(owner, opts[:animal], x, y)
 
-  defp mutate(owner, _actor, :remove_animal, x, y, _opts),
-    do: FarmAnimals.pickup(owner, x, y)
+  defp mutate(owner, _actor, :remove_animal, x, y, opts),
+    do: FarmAnimals.pickup(owner, x, y, opts[:animal_id])
 
   defp mutate(owner, _actor, kind, x, y, _opts)
        when kind in [:place_sprinkler, :remove_sprinkler],

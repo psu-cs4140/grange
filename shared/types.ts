@@ -86,6 +86,7 @@ export interface ActiveFarm {
 	/** Individual animals placed on the map; `animals` counts only carried ones. */
 	placed_animals?: Array<{
 		id: number;
+		facing_right?: boolean;
 		species: "cow" | "hen" | "sheep" | "pig";
 		x: number;
 		y: number;
@@ -199,6 +200,8 @@ export type FarmAction = {
 	crop?: CropId;
 	/** Species to place from the farm's unplaced-animal inventory. */
 	animal?: "cow" | "hen" | "sheep" | "pig";
+	/** Stable target for picking up an animal while it is moving. */
+	animal_id?: number;
 	/** Harvest tool in hand, so the server can enforce scythe-only crops. */
 	tool?: "hand" | "scythe";
 	/** Combo mutation multiplier carried on a harvest for the rare-seed roll. */
