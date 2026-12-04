@@ -96,6 +96,7 @@ export interface ActiveFarm {
 	is_public: boolean;
 	/** Whether visitors may farm, build fences/gates, and move props. */
 	visitor_edit: boolean;
+	sign_text: string;
 	fences: Array<{ x: number; y: number }>;
 	fence_count: number;
 	gates: FenceGate[];

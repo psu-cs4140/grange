@@ -1,6 +1,7 @@
 import * as ex from "excalibur";
 import type { ActiveFarm } from "../../shared/types";
 import type { FarmPropLayer } from "./farmPropLayer";
+import { createFarmSignGraphic } from "./farmSignGraphic";
 import type { MovablePropKey } from "./mapData";
 import { TILE_SIZE } from "./mapData";
 import { footprintTileSpan, type PropPlacement, snapPropAnchor } from "./propPlacement";
@@ -29,7 +30,7 @@ export class FarmPlacementPreview {
 		const width = this.layer.placement(asset, 0, 0, player, farm)?.width;
 		// The source width is fixed for each item; use the starter art's display width.
 		if (width) sprite.scale = ex.vec(width / source.width, width / source.width);
-		ghost.graphics.use(sprite);
+		ghost.graphics.use(asset === "sign" ? createFarmSignGraphic(farm.sign_text) : sprite);
 		ghost.graphics.opacity = 0.55;
 		this.ghost = ghost;
 		this.grid = new ex.Actor({ anchor: ex.vec(0, 0), z: 3002 });

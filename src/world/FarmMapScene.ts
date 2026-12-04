@@ -78,9 +78,6 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 	private readonly riding: HorseRiding;
 	private readonly barn: FarmBarn;
 	private readonly fishing: FarmFishing;
-	private readonly onOpenHouse: () => void;
-	private readonly onTalkToNpc: () => void;
-	private readonly onOpenBrewery: () => void;
 	private npc?: FarmNpc;
 	private train!: TrainController;
 	private presence?: FarmScenePresence;
@@ -94,15 +91,13 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 		onPromptChange: (prompt: string | null) => void,
 		onAreaChange: (area: WorldArea) => void,
 		onFish: () => void,
-		onOpenHouse: () => void,
-		onTalkToNpc: () => void,
-		onOpenBrewery: () => void,
+		private readonly onOpenHouse: () => void,
+		private readonly onTalkToNpc: () => void,
+		private readonly onOpenBrewery: () => void,
+		private readonly onOpenSign: () => void,
 		onOpenTravel: () => void,
 	) {
 		super();
-		this.onOpenHouse = onOpenHouse;
-		this.onTalkToNpc = onTalkToNpc;
-		this.onOpenBrewery = onOpenBrewery;
 		this.fishing = new FarmFishing(isOwner, onFish, (prompt) =>
 			onPromptChange(prompt),
 		);
@@ -271,6 +266,7 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 			onTalkToNpc: this.onTalkToNpc,
 			onOpenHouse: this.onOpenHouse,
 			onOpenBrewery: this.onOpenBrewery,
+			onOpenSign: this.onOpenSign,
 			report: (message) => this.hud.report(message),
 		});
 
@@ -327,7 +323,7 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 
 	/** Mirrors the authoritative farm snapshot into the per-object layers. */
 	private syncFarmLayers(farm: ActiveFarm | null): void {
-		this.farmProps.set(farm?.prop_overrides ?? []);
+		this.farmProps.set(farm?.prop_overrides ?? [], farm?.sign_text ?? "");
 		this.fences.set(farm?.fences ?? [], farm?.gates ?? []);
 		this.sprinklers.set(farm?.sprinklers ?? []);
 		this.animals.set(farm, this.blocks);

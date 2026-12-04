@@ -47,6 +47,7 @@ interface SceneCallbacks {
 	setCasinoOverlay: (overlay: CasinoOverlay | null) => void;
 	setFishingOpen: (open: boolean) => void;
 	openHouseMenu: () => void;
+	openSign: () => void;
 	openNpcTrade: () => void;
 	openBrewery: () => void;
 	openFarmTravelMenu: () => void;
@@ -83,6 +84,7 @@ export function useWorldEngine(
 		setCasinoOverlay,
 		setFishingOpen,
 		openHouseMenu,
+		openSign,
 		openNpcTrade,
 		openBrewery,
 		openFarmTravelMenu,
@@ -128,6 +130,7 @@ export function useWorldEngine(
 				scene.setMenuPaused(true);
 				openBrewery();
 			},
+			openSign,
 			openFarmTravelMenu,
 		);
 		scene.onFarmUpdate = (snapshot) => {
@@ -265,6 +268,7 @@ export function useWorldEngine(
 		setCasinoOverlay,
 		setFishingOpen,
 		openHouseMenu,
+		openSign,
 		openNpcTrade,
 		openBrewery,
 		openFarmTravelMenu,

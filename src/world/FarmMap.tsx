@@ -24,6 +24,7 @@ import { FarmStatusHud } from "./FarmStatusHud";
 import { FishingOverlay } from "./FishingOverlay";
 import type { FarmHudSnapshot } from "./farmHud";
 import "./farmMap.css";
+import { useFarmSign } from "./FarmSign";
 import { HouseMenu } from "./HouseMenu";
 import { useFarmOverlays } from "./useFarmOverlays";
 import { useFarmPeers } from "./useFarmPeers";
@@ -153,6 +154,7 @@ export default function FarmMap() {
 	});
 	const [engineReady, setEngineReady] = useState(false);
 	const [engineError, setEngineError] = useState(false);
+	const sign = useFarmSign(sceneRef, target);
 	const { houseOpen, openHouseMenu, closeHouseMenu } = useHouseMenu(sceneRef);
 	const {
 		status: npcStatus,
@@ -198,6 +200,7 @@ export default function FarmMap() {
 		setCasinoOverlay,
 		setFishingOpen,
 		openHouseMenu,
+		openSign: sign.open,
 		openNpcTrade: openNpc,
 		openBrewery: brewery.openBrewery,
 		openFarmTravelMenu,
@@ -297,7 +300,7 @@ export default function FarmMap() {
 			)}
 			<ComboCounter />
 			<InventoryPanel />
-			<WorldOverlays />
+			<WorldOverlays farm={farm} sign={sign} isOwner={isOwner} />
 			{paused && <PauseMenu />}
 			{houseOpen && isOwner && farm && (
 				<HouseMenu owner={target ?? ""} farm={farm} onClose={closeHouseMenu} />

@@ -28,6 +28,7 @@ export interface FarmInteractionArgs {
 	onTalkToNpc: () => void;
 	onOpenHouse: () => void;
 	onOpenBrewery: () => void;
+	onOpenSign: () => void;
 	report: (text: string) => void;
 }
 
@@ -37,6 +38,9 @@ export function updateFarmInteractions(args: FarmInteractionArgs): void {
 	const house = args.farmProps.position("farmhouse");
 	const npc = args.npc?.sync(args.isOwner, house, args.player.pos, args.step, args.farm?.land_level ?? 0) ?? null;
 	const brewery = args.isOwner ? args.farmProps.position("brewery") : null;
+	const sign = args.farmProps.position("sign");
+	const nearSign =
+		sign && Math.hypot(args.player.pos.x - sign.x, args.player.pos.y - sign.y) <= 60;
 	args.travel.update(
 		args.player,
 		args.input,
@@ -51,6 +55,12 @@ export function updateFarmInteractions(args: FarmInteractionArgs): void {
 		args.onOpenHouse,
 		brewery,
 		args.onOpenBrewery,
+		nearSign
+			? {
+					prompt: args.isOwner ? "Press E to edit the farm sign" : "Press E to read the farm sign",
+					open: args.onOpenSign,
+				}
+			: undefined,
 	);
 	if (gate && args.input.consumePress("KeyE")) {
 		toggleGate(args.owner, gate.gate, args.report);

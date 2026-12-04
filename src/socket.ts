@@ -54,8 +54,9 @@ export interface CatalystAck extends Ack {
 }
 
 export interface FarmSettings {
-	is_public: boolean;
-	visitor_edit: boolean;
+	is_public?: boolean;
+	visitor_edit?: boolean;
+	sign_text?: string;
 }
 
 /** The lobby channel is shared by the whole app; farm visits live in farmSocket. */

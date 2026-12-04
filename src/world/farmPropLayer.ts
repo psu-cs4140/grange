@@ -4,6 +4,7 @@ import type { BlockRegistry, TileCoord } from "./blocking";
 import { groundFootprintTiles, rectFootprintTiles } from "./blocking";
 import { withinBarnReach } from "./barnActions";
 import { type PlacedFarmProp, placedFarmProps } from "./farmPropData";
+import { createFarmSignGraphic } from "./farmSignGraphic";
 import {
 	ANIMATED_PROPS,
 	type MovablePropKey,
@@ -28,6 +29,7 @@ interface Rendered {
 
 export class FarmPropLayer {
 	private rendered: Rendered[] = [];
+	private signGraphic: { text: string; canvas: ex.Canvas } | null = null;
 	private signature: string | null = null;
 
 	constructor(
@@ -35,7 +37,12 @@ export class FarmPropLayer {
 		private blocks: BlockRegistry,
 	) {}
 
-	set(overrides: ActiveFarm["prop_overrides"]): void {
+	set(overrides: ActiveFarm["prop_overrides"], signText: string): void {
+		this.setProps(overrides);
+		this.updateSignGraphic(signText);
+	}
+
+	private setProps(overrides: ActiveFarm["prop_overrides"]): void {
 		const signature = JSON.stringify(overrides);
 		if (signature === this.signature) return;
 		this.signature = signature;
@@ -71,16 +78,27 @@ export class FarmPropLayer {
 		setFarmPropObstacles(placed);
 	}
 
+	private updateSignGraphic(text: string): void {
+		const sign = this.rendered.find(({ prop }) => prop.asset === "sign");
+		if (!sign?.actor) return;
+		if (this.signGraphic?.text !== text) {
+			this.signGraphic = { text, canvas: createFarmSignGraphic(text) };
+		}
+		const { canvas } = this.signGraphic;
+		if (sign.actor.graphics.current !== canvas) sign.actor.graphics.use(canvas);
+	}
+
 	/** Select the visually topmost prop whose sprite contains the click. */
 	pick(x: number, y: number): PlacedFarmProp | null {
 		return (
 			[...this.rendered]
 				.filter(
-					({ prop, height }) =>
-						x >= prop.x - prop.width / 2 &&
-						x <= prop.x + prop.width / 2 &&
-						y >= prop.y - height &&
-						y <= prop.y,
+					({ prop, height }) => {
+						const sign = prop.asset === "sign" ? this.signGraphic?.canvas : null;
+						const halfWidth = (sign?.width ?? prop.width) / 2;
+						return x >= prop.x - halfWidth && x <= prop.x + halfWidth &&
+							y >= prop.y - (sign?.height ?? height) && y <= prop.y;
+					},
 				)
 				.sort((a, b) => b.prop.y - a.prop.y)[0]?.prop ?? null
 		);
