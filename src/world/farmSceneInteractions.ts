@@ -35,7 +35,7 @@ export interface FarmInteractionArgs {
 	onTalkToNpc: () => void;
 	onOpenHouse: () => void;
 	onOpenBrewery: () => void;
-	signPrompt?: string | null;
+	onOpenSign: () => void;
 	onUseSign?: () => void;
 	report: (text: string) => void;
 }
@@ -46,16 +46,28 @@ export function updateFarmInteractions(args: FarmInteractionArgs): void {
 	args.train.setVisible(hasTrain);
 	const showSign = shouldShowFarmSign(hasTrain, args.npcStatus?.stage);
 	args.sign?.setVisible(showSign);
-	const nearSign =
+	const nearStorySign =
 		showSign && isNearFarmSign(args.player.pos.x, args.player.pos.y);
-	const signPrompt = nearSign
-		? "Press E or Enter to read the travel sign"
-		: null;
 
 	const gate = nearbyGate(args.farm?.gates ?? [], args.player.pos);
 	const house = args.farmProps.position("farmhouse");
-	const npc = args.npc?.sync(args.isOwner, house, args.player.pos, args.step, args.farm?.land_level ?? 0) ?? null;
+	const npc =
+		args.npc?.sync(
+			args.isOwner,
+			house,
+			args.player.pos,
+			args.step,
+			args.farm?.land_level ?? 0,
+		) ?? null;
 	const brewery = args.isOwner ? args.farmProps.position("brewery") : null;
+	const sign = args.farmProps.position("sign");
+	const farmSignPrompt =
+		sign &&
+		Math.hypot(args.player.pos.x - sign.x, args.player.pos.y - sign.y) <= 60
+			? args.isOwner
+				? "Press E to edit the farm sign"
+				: "Press E to read the farm sign"
+			: null;
 	args.travel.update(
 		args.player,
 		args.input,
@@ -70,8 +82,8 @@ export function updateFarmInteractions(args: FarmInteractionArgs): void {
 		args.onOpenHouse,
 		brewery,
 		args.onOpenBrewery,
-		signPrompt,
-		args.onUseSign,
+		nearStorySign ? "Press E or Enter to read the travel sign" : farmSignPrompt,
+		nearStorySign ? args.onUseSign : args.onOpenSign,
 	);
 	if (gate && args.input.consumePress("KeyE")) {
 		toggleGate(args.owner, gate.gate, args.report);
