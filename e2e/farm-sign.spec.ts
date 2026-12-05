@@ -3,6 +3,7 @@ import {
 	movePlayerNear,
 	registerFast,
 	uniqueName,
+	unlockTrain,
 	waitForWorld,
 	walkUntilPrompt,
 } from "./helpers";
@@ -35,6 +36,7 @@ test("farm owners can edit their sign and visitors can read it", async ({
 	await page.keyboard.press("Escape");
 	await expect(sign).toBeHidden();
 
+	await unlockTrain(page);
 	await walkUntilPrompt(page, ["a", "w"], "enter the farmhouse", 20_000);
 	await page.keyboard.press("e");
 	await page.getByTestId("house-visibility-toggle").click();
@@ -47,6 +49,7 @@ test("farm owners can edit their sign and visitors can read it", async ({
 	await page.waitForURL("**/");
 
 	await registerFast(page, uniqueName("SignVisitor"));
+	await unlockTrain(page);
 	await page.goto(`/farms/${encodeURIComponent(owner)}`);
 	await waitForWorld(page);
 	await approachSign(page);

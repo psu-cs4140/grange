@@ -52,7 +52,8 @@ export class FarmTravel {
 		onOpenHouse: (() => void) | null = null,
 		breweryPosition: ScenePosition | null = null,
 		onOpenBrewery: (() => void) | null = null,
-		sign?: { prompt: string; open: () => void },
+		signPrompt: string | null = null,
+		onUseSign: (() => void) | null = null,
 	): void {
 		// A nearby gate owns the prompt and the E key while it is in range.
 		if (gatePrompt) {
@@ -80,9 +81,9 @@ export class FarmTravel {
 			if (input.consumePress("KeyE")) onOpenBrewery();
 			return;
 		}
-		if (sign) {
-			this.setPrompt(sign.prompt);
-			if (input.consumePress("KeyE")) sign.open();
+		if (signPrompt && onUseSign) {
+			this.setPrompt(signPrompt);
+			if (input.consumePress("KeyE", "Enter")) onUseSign();
 			return;
 		}
 		const nearTrain = isNearFarmTrain(player.pos.x, player.pos.y);

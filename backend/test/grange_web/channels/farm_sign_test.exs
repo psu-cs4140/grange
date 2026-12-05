@@ -1,6 +1,7 @@
 defmodule GrangeWeb.FarmSignTest do
   use GrangeWeb.ChannelCase
 
+  alias Grange.{FarmStore, NpcQuest}
   alias GrangeWeb.{ChannelCase, FarmChannel, UserSocket}
 
   test "sign text is persisted and readable by visitors, but only the owner can edit it" do
@@ -33,6 +34,9 @@ defmodule GrangeWeb.FarmSignTest do
 
   defp join_farm(name, owner, expected_text \\ "") do
     user = ChannelCase.register_user(name)
+
+    FarmStore.ensure(name)
+    assert {:ok, _} = NpcQuest.unlock_train(name)
 
     assert {:ok, %{farm: %{sign_text: ^expected_text}}, channel} =
              socket(UserSocket, user.id, %{user: user})
