@@ -14,6 +14,12 @@ import {
 import { updateFarmPlayer } from "./playerMovement";
 import { cameraAxis } from "./viewport";
 import { publishViewTransform } from "./viewTransform";
+import type { AnimalLayer } from "./AnimalLayer";
+import type { BlockRegistry } from "./blocking";
+import type { FarmPropLayer } from "./farmPropLayer";
+import type { FenceLayer } from "./fenceRendering";
+import type { SprinklerLayer } from "./sprinklerRendering";
+import type { ActiveFarm } from "../../shared/types";
 
 export function createFarmPlayer(scene: ex.Scene): ex.Actor {
 	const player = new ex.Actor({
@@ -87,4 +93,20 @@ export function followFarmPlayer(
 		),
 		cameraAxis(position.y, halfHeight, bounds.minRow * TILE_SIZE, MAP_HEIGHT),
 	);
+}
+
+/** Mirrors the authoritative farm snapshot into the per-object layers. */
+export function syncFarmLayers(
+	blocks: BlockRegistry,
+	farmProps: FarmPropLayer,
+	fences: FenceLayer,
+	sprinklers: SprinklerLayer,
+	animals: AnimalLayer,
+	farm: ActiveFarm | null,
+	hasTrain = true,
+): void {
+	farmProps.set(farm?.prop_overrides ?? [], hasTrain);
+	fences.set(farm?.fences ?? [], farm?.gates ?? []);
+	sprinklers.set(farm?.sprinklers ?? []);
+	animals.set(farm, blocks);
 }
