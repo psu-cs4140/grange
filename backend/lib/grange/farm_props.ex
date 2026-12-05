@@ -21,8 +21,13 @@ defmodule Grange.FarmProps do
     13 => {"daisies", 52},
     14 => {"marigolds", 52},
     15 => {"blue-flowers", 50},
-    16 => {"daisies", 50}
+    16 => {"daisies", 50},
+    17 => {"greenhouse", 260}
   }
+
+  @starter_carried [
+    %{source_index: 17, asset: "greenhouse", x: 0, y: 0, carried: true}
+  ]
 
   # Properties bought from the realtor get their own source index so they can
   # share the same dig/place flow as starter props without colliding with one.
@@ -30,6 +35,14 @@ defmodule Grange.FarmProps do
   @brewery_index 100
 
   def asset(index), do: @assets[index]
+
+  @doc "Ensures starter carried props exist in inventory for this owner."
+  @spec ensure(String.t()) :: :ok
+  def ensure(owner) do
+    rows = Enum.map(@starter_carried, &Map.put(&1, :owner, owner))
+    Repo.insert_all(FarmProp, rows, on_conflict: :nothing)
+    :ok
+  end
 
   @doc "True when a prop action must stay with the farm owner."
   @spec owner_only?(map()) :: boolean()
@@ -84,8 +97,20 @@ defmodule Grange.FarmProps do
 
   def dig(owner, index) when is_integer(index) do
     case @assets[index] do
-      nil -> dig_purchased(owner, index)
-      {asset, _width} -> dig_known(owner, index, asset)
+      nil ->
+        dig_purchased(owner, index)
+
+      {"greenhouse", _width} ->
+        farm = Repo.get(FarmRecord, owner)
+
+        if farm && not Grange.FarmGreenhouse.empty?(farm) do
+          {:error, "empty the greenhouse before moving it"}
+        else
+          dig_known(owner, index, "greenhouse")
+        end
+
+      {asset, _width} ->
+        dig_known(owner, index, asset)
     end
   end
 

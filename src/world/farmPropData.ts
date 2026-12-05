@@ -2,6 +2,7 @@ import type { ActiveFarm } from "../../shared/types";
 import {
 	isMovablePropAsset,
 	props,
+	STARTER_CARRIED_PROPS,
 	PURCHASABLE_PROP_TEMPLATES,
 	type MapProp,
 	type MovablePropKey,
@@ -21,6 +22,11 @@ export function placedFarmProps(
 	const starter = props.flatMap((original, index) => {
 		if (original.asset === "starter-train" && !hasTrain) return [];
 		const change = byIndex.get(index);
+		if (STARTER_CARRIED_PROPS.has(index)) {
+			if (!change || change.asset !== original.asset || change.carried)
+				return [];
+			return [{ ...original, x: change.x, y: change.y, index }];
+		}
 		if (
 			!change ||
 			original.asset === "starter-train" ||

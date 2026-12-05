@@ -60,7 +60,8 @@ export class FarmFishing {
 	}
 
 	private flush(): void {
-		const next = this.travel ?? this.ride ?? (this.ready ? "Press E to fish" : null);
+		const next =
+			this.travel ?? this.ride ?? (this.ready ? "Press E to fish" : null);
 		if (next === this.published) return;
 		this.published = next;
 		this.publish(next);

@@ -220,6 +220,8 @@ export const ITEMS: Record<ItemId, ItemDef> = {
 		icon: "/assets/farm/buildings/farmhouse.webp", description: "Place your farmhouse on clear ground." },
 	barn: { id: "barn", name: "Barn", kind: "building", maxStack: 99,
 		icon: "/assets/farm/buildings/barn.webp", description: "Place your barn on clear ground." },
+	greenhouse: { id: "greenhouse", name: "Greenhouse", kind: "building", maxStack: 99,
+		icon: "/assets/farm/buildings/greenhouse.webp", description: "Place your greenhouse on clear ground." },
 	brewery: { id: "brewery", name: "Brewery", kind: "building", maxStack: 1,
 		icon: "/assets/marketplace/realtor/brewery.png",
 		description: "Place on your home farm. Brewing comes later." },

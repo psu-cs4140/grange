@@ -16,36 +16,27 @@ defmodule Grange.FarmStore do
 
   alias Grange.{
     Barn,
-    BarnItem,
     BarnStorage,
     Brewing,
     Crops,
     Farm,
     FarmAction,
-    FarmAnimal,
     FarmAnimals,
     FarmBootstrap,
     FarmBroadcast,
-    FarmCatalyst,
     FarmCatalysts,
-    FarmFence,
     FarmFences,
-    FarmGate,
     FarmGates,
-    FarmProp,
+    FarmGreenhouse,
     FarmProps,
     FarmRecord,
     FarmSettings,
-    FarmSprinkler,
     FarmSprinklers,
     FarmTick,
     FarmView,
     FieldWater,
     Inventory,
-    InventoryItem,
-    InventorySlot,
     Land,
-    PlayerItem,
     Repo,
     Tile
   }
@@ -58,6 +49,7 @@ defmodule Grange.FarmStore do
     end
 
     Inventory.ensure(owner)
+    FarmProps.ensure(owner)
     view(owner)
   end
 
@@ -92,6 +84,7 @@ defmodule Grange.FarmStore do
           has_train: farm.has_train,
           prop_overrides: FarmProps.overrides(owner),
           prop_inventory: FarmProps.inventory(owner),
+          greenhouse: FarmGreenhouse.state(farm),
           brewery: Brewing.status(owner),
           storage: BarnStorage.inventory(farm),
           time: time,
@@ -145,6 +138,13 @@ defmodule Grange.FarmStore do
     with {:ok, :ok} <- FarmProps.action(owner, action), do: refresh(owner)
   end
 
+  @spec greenhouse_action(String.t(), map(), String.t()) :: {:ok, :ok} | {:error, String.t()}
+  def greenhouse_action(owner, action, actor) do
+    with {:ok, :ok} <- FarmGreenhouse.action(owner, actor, action),
+         {:ok, _} <- refresh(owner),
+         do: {:ok, :ok}
+  end
+
   @doc "Broadcasts the farm and returns its refreshed view."
   @spec refresh(String.t()) :: {:ok, map()}
   def refresh(owner) do
@@ -196,17 +196,17 @@ defmodule Grange.FarmStore do
     # Child tables first so foreign keys are satisfied, then the farms.
     [
       Tile,
-      BarnItem,
-      PlayerItem,
-      InventoryItem,
-      InventorySlot,
-      FarmCatalyst,
-      FarmFence,
-      FarmGate,
-      FarmSprinkler,
-      FarmProp,
+      Grange.BarnItem,
+      Grange.PlayerItem,
+      Grange.InventoryItem,
+      Grange.InventorySlot,
+      Grange.FarmCatalyst,
+      Grange.FarmFence,
+      Grange.FarmGate,
+      Grange.FarmSprinkler,
+      Grange.FarmProp,
       Grange.NpcQuestRecord,
-      FarmAnimal,
+      Grange.FarmAnimal,
       FarmRecord
     ]
     |> Enum.each(&Repo.delete_all/1)

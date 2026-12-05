@@ -12,7 +12,7 @@ defmodule Grange.ItemCatalog do
     seed-bag tomato wheat lettuce midas_wheat frost_lettuce sunburst_tomato
     wheat-seed lettuce-seed midas-wheat-seed frost-lettuce-seed sunburst-tomato-seed
     blizzard-vial gilded-dust sun-shard
-    fence gate farmhouse barn well bench sign barrel crate oak-tree pine-tree apple-tree
+    fence gate farmhouse barn greenhouse well bench sign barrel crate oak-tree pine-tree apple-tree
     daisies marigolds blue-flowers sprinkler wood-plank stone nails
     beer tomato_juice lettuce_juice
     cow hen sheep pig

@@ -110,7 +110,10 @@ export class Horse extends ex.Actor {
 
 	/** Keeps the placeholder square sitting on the horse's back. */
 	private syncPlaceholder(): void {
-		this.placeholder.pos = ex.vec(this.pos.x, this.pos.y + PLACEHOLDER_OFFSET_Y);
+		this.placeholder.pos = ex.vec(
+			this.pos.x,
+			this.pos.y + PLACEHOLDER_OFFSET_Y,
+		);
 		this.placeholder.z = this.z + 1;
 	}
 
@@ -148,12 +151,9 @@ export class Horse extends ex.Actor {
 
 	/** Moves under player control while ridden: the horse takes the input vector
 	 * in all directions, flipping to face travel and playing its walk cycle. */
-	ride(
-		direction: InputVector,
-		delta: number,
-		speedMultiplier = 1,
-	): void {
-		const step = (RIDE_SPEED * speedMultiplier * Math.min(delta, MAX_STEP_MS)) / 1000;
+	ride(direction: InputVector, delta: number, speedMultiplier = 1): void {
+		const step =
+			(RIDE_SPEED * speedMultiplier * Math.min(delta, MAX_STEP_MS)) / 1000;
 		const moved = moveAroundObstacles(
 			this.pos.x,
 			this.pos.y,

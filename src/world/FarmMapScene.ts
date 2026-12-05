@@ -11,6 +11,7 @@ import { BlockRegistry } from "./blocking";
 import { useComboStore } from "./comboStore";
 import { CropLayer } from "./cropLayer";
 import { FarmBarn } from "./FarmBarn";
+import { FarmGreenhouse } from "./FarmGreenhouse";
 import { FarmPlacementPreview } from "./FarmPlacementPreview";
 import { FarmTravel } from "./FarmTravel";
 import { FencePlacementPreview } from "./FencePlacementPreview";
@@ -77,6 +78,7 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 	private readonly travel: FarmTravel;
 	private readonly riding: HorseRiding;
 	private readonly barn: FarmBarn;
+	private readonly greenhouse: FarmGreenhouse;
 	private readonly fishing: FarmFishing;
 	private readonly onOpenHouse: () => void;
 	private readonly onTalkToNpc: () => void;
@@ -105,19 +107,16 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 		this.onOpenHouse = onOpenHouse;
 		this.onTalkToNpc = onTalkToNpc;
 		this.onOpenBrewery = onOpenBrewery;
-		this.fishing = new FarmFishing(isOwner, onFish, (prompt) =>
-			onPromptChange(prompt),
-		);
+		this.fishing = new FarmFishing(isOwner, onFish, (p) => onPromptChange(p));
 		this.travel = new FarmTravel(
 			(p) => this.fishing.setTravelPrompt(p),
 			onAreaChange,
 			onOpenTravel,
 			isNightNow,
 		);
-		this.riding = new HorseRiding((prompt) =>
-			this.fishing.setRidePrompt(prompt),
-		);
+		this.riding = new HorseRiding((p) => this.fishing.setRidePrompt(p));
 		this.barn = new FarmBarn(isOwner);
+		this.greenhouse = new FarmGreenhouse(isOwner);
 	}
 
 	override onInitialize(engine: ex.Engine): void {
@@ -160,6 +159,7 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 			blocks: this.blocks,
 			farmProps: this.farmProps,
 			barn: this.barn,
+			greenhouse: this.greenhouse,
 			placement: this.placement,
 			fencePlacement: this.fencePlacement,
 			sprinklerPlacement: this.sprinklerPlacement,
@@ -258,6 +258,7 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 			train: this.train,
 			travel: this.travel,
 			barn: this.barn,
+			greenhouse: this.greenhouse,
 			fishing: this.fishing,
 			riding: this.riding,
 			farmProps: this.farmProps,

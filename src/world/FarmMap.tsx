@@ -47,6 +47,8 @@ import { useWorldTravel } from "./useWorldTravel";
 import type { WorldArea } from "./WalkingScene";
 import { WorldOverlays } from "./WorldOverlays";
 
+const INITIAL_HUD: FarmHudSnapshot = { tomatoes: 0, message: "Hoe: click or drag on grass to till.", hovered: null, player: { x: 0, y: 0 } };
+
 export default function FarmMap() {
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const engineRef = useRef<ex.Engine | null>(null);
@@ -60,8 +62,9 @@ export default function FarmMap() {
 	const username = useGameStore((s) => s.username);
 	const farm = useGameStore((s) => s.activeFarm);
 	const selectedHotbar = useInventoryStore((s) => s.selectedHotbar);
-	const hotbar = useInventoryStore((s) => s.hotbar);
-	const heldItem = hotbar[selectedHotbar]?.itemId ?? null;
+	const heldItem = useInventoryStore(
+		(s) => s.hotbar[s.selectedHotbar]?.itemId ?? null,
+	);
 	const heldTool = farmToolForItem(heldItem);
 	const setInventoryOpen = useInventoryStore((s) => s.setInventoryOpen);
 	const inventoryHydrated = useInventoryStore((s) => s.inventoryHydrated);
@@ -69,12 +72,7 @@ export default function FarmMap() {
 	const setPaused = usePauseStore((s) => s.setPaused);
 	const { owner } = useParams<{ owner?: string }>();
 	const navigate = useNavigate();
-	const [hud, setHud] = useState<FarmHudSnapshot>({
-		tomatoes: 0,
-		message: "Hoe: click or drag on grass to till.",
-		hovered: null,
-		player: { x: 0, y: 0 },
-	});
+	const [hud, setHud] = useState<FarmHudSnapshot>(INITIAL_HUD);
 
 	const target = owner ?? username;
 	const isOwner = target === username;
@@ -100,8 +98,9 @@ export default function FarmMap() {
 	// one-time chaining grace on the next different action.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: fires on slot change by design
 	useEffect(() => {
+		sceneRef.current?.setHeldTool(heldTool);
 		sceneRef.current?.noteHotbarSwap();
-	}, [selectedHotbar]);
+	}, [heldTool, selectedHotbar]);
 
 	useFarmItemNotices(heldItem);
 
@@ -116,6 +115,7 @@ export default function FarmMap() {
 
 	const [travelPrompt, setTravelPrompt] = useState<string | null>(null);
 	const { hubPeers, farmPeers } = useFarmPeers();
+
 	const livestock = useLivestockPurchase(isOwner, username);
 	const { select: selectAnimal, setMessage: setLivestockMessage } = livestock;
 	const realtor = useRealtor(() => marketSceneRef.current?.setPaused(false));

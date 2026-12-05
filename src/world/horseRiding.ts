@@ -73,7 +73,8 @@ export class HorseRiding {
 
 		const mountable = this.mountNearest(player.pos);
 		this.setPrompt(mountable ? "Press E or Enter to ride a horse" : null);
-		if (mountable && input.consumePress("KeyE", "Enter")) this.mount(player, mountable);
+		if (mountable && input.consumePress("KeyE", "Enter"))
+			this.mount(player, mountable);
 	}
 
 	/** Steps the rider off (if any) and clears the prompt when leaving the farm. */

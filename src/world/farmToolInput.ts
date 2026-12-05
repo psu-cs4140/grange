@@ -2,6 +2,7 @@ import type * as ex from "excalibur";
 import { catalystForItem } from "../../shared/crops";
 import { isChatComposing } from "../chat/chatStore";
 import { activateCatalyst } from "../inventory/catalystUse";
+import type { FarmGreenhouse } from "./FarmGreenhouse";
 import { farmToolForItem } from "../inventory/items";
 import { isInventoryBlockingInput } from "../inventory/inventoryStore";
 import { useGameStore } from "../store";
@@ -33,6 +34,7 @@ export interface FarmToolHost {
 	blocks: BlockRegistry;
 	farmProps: FarmPropLayer;
 	barn: FarmBarn;
+	greenhouse?: FarmGreenhouse;
 	placement: FarmPlacementPreview;
 	fencePlacement: FencePlacementPreview;
 	sprinklerPlacement: SprinklerPlacementPreview;
@@ -73,6 +75,7 @@ export class FarmToolInput {
 				return;
 			}
 			if (this.host.barn.handleClick(evt.worldPos, item, this.host.farmProps)) return;
+			if (this.host.greenhouse?.handleClick(evt.worldPos, item, this.host.farmProps)) return;
 			if (this.host.sign?.handleClick(evt.worldPos)) { this.host.onUseSign?.(); return; }
 			const farm = useGameStore.getState().activeFarm;
 			if (item && isMovablePropAsset(item) && farm) {

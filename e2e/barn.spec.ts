@@ -166,15 +166,15 @@ test("deposited produce is not mirrored back into the inventory", async ({
 	});
 	expect(seeded.ok(), await seeded.text()).toBe(true);
 
-	// The produce lands in the first free hotbar slot (index 8, key 9).
-	const hudTomato = page.getByTestId("slot-hotbar-8");
+	// The produce lands in the first free hotbar slot (index 9, key 0).
+	const hudTomato = page.getByTestId("slot-hotbar-9");
 	await expect(hudTomato).toHaveAttribute("data-item", "tomato");
 	await expect(hudTomato).toHaveAttribute("data-count", "5");
 
 	await openBarn(page);
 	await page
 		.getByTestId("barn-player-hotbar")
-		.getByTestId("slot-hotbar-8")
+		.getByTestId("slot-hotbar-9")
 		.click({ modifiers: ["Shift"] });
 
 	await expect(page.getByTestId("barn-slot-0")).toHaveAttribute(
@@ -189,7 +189,7 @@ test("deposited produce is not mirrored back into the inventory", async ({
 	// The farm broadcast used to re-add the deposited stack to the hotbar.
 	await page.waitForTimeout(500);
 	const playerHotbar = page.getByTestId("barn-player-hotbar");
-	await expect(playerHotbar.getByTestId("slot-hotbar-8")).toHaveAttribute(
+	await expect(playerHotbar.getByTestId("slot-hotbar-9")).toHaveAttribute(
 		"data-item",
 		"",
 	);
@@ -206,7 +206,7 @@ test("deposited produce is not mirrored back into the inventory", async ({
 		"data-count",
 		"5",
 	);
-	await expect(playerHotbar.getByTestId("slot-hotbar-8")).toHaveAttribute(
+	await expect(playerHotbar.getByTestId("slot-hotbar-9")).toHaveAttribute(
 		"data-item",
 		"",
 	);
@@ -217,11 +217,11 @@ test("deposited produce is not mirrored back into the inventory", async ({
 		"data-item",
 		"",
 	);
-	await expect(playerHotbar.getByTestId("slot-hotbar-8")).toHaveAttribute(
+	await expect(playerHotbar.getByTestId("slot-hotbar-9")).toHaveAttribute(
 		"data-item",
 		"tomato",
 	);
-	await expect(playerHotbar.getByTestId("slot-hotbar-8")).toHaveAttribute(
+	await expect(playerHotbar.getByTestId("slot-hotbar-9")).toHaveAttribute(
 		"data-count",
 		"5",
 	);

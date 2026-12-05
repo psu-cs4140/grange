@@ -19,6 +19,7 @@ import {
 export const farmFootprints: Partial<Record<PropKey, PropFootprint>> = {
 	farmhouse: { width: 0.9, depth: 130 },
 	barn: { width: 0.9, depth: 135 },
+	greenhouse: { width: 0.9, depth: 130 },
 	brewery: { width: 0.9, depth: 120 },
 	"oak-tree": { width: 0.38, depth: 27 },
 	"pine-tree": { width: 0.35, depth: 25 },
