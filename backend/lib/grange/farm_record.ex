@@ -16,6 +16,7 @@ defmodule Grange.FarmRecord do
     field(:gate_count, :integer, default: 2)
     field(:storage, :map, default: %{})
     field(:sprinkler_count, :integer, default: 0)
+    field(:animal_production, :map, default: %{})
     field(:animals, :map, default: %{})
     field(:land_level, :integer, default: 0)
     field(:is_public, :boolean, default: false)

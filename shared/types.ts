@@ -81,12 +81,14 @@ export interface ActiveFarm {
 	tomatoes: number;
 	/** Produce held per produce item id (crop id), e.g. `{ tomato: 3 }`. */
 	barn: Record<string, number>;
+	livestock_goods?: Record<string, number>;
 	/** Livestock owned by this farm, keyed by animal species. */
 	animals: Record<string, number>;
 	/** Individual animals placed on the map; `animals` counts only carried ones. */
 	placed_animals?: Array<{
 		id: number;
 		facing_right?: boolean;
+		produce_at?: number | null;
 		species: "cow" | "hen" | "sheep" | "pig";
 		x: number;
 		y: number;
