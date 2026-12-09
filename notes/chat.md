@@ -65,6 +65,22 @@ bind and unbind the client listener around those transitions.
    feed renders the last 5 as `[AUTHOR] text`, or `[GRANGE] text` for game
    notices. The feed fades after 6 s of silence and stays open while composing.
 
+## Slash commands
+
+A chat line that starts with `/` is a command, parsed by
+`src/chat/chatCommands.ts` before anything is sent.
+
+- A known emote id (`/wave`, `/cheer`, `/dance`, `/sit`, `/sleep`, `/shrug`)
+  runs the same path as the emote wheel: `useEmoteStore.choose` plays the pose
+  locally and `publishEmote` sends it to the joined room.
+- Any other slash word is a failed command: the line is never sent, and the
+  sender sees a `[GRANGE]` notice such as
+  `Unknown command /fly. Try /wave, /cheer, /dance, /sit, /sleep, /shrug.`
+- Only the first word is the command, so `/cheer go team` still cheers, and ids
+  match case-insensitively.
+- Ordinary chat (no leading `/`) is untouched, and a `/` inside a sentence is
+  just text.
+
 ## Tests
 
 - `backend/test/grange/chat_test.exs` — normalization, length, throttle.
@@ -74,5 +90,8 @@ bind and unbind the client listener around those transitions.
   delivery, errors, throttle, and the paused-visitor filter.
 - `src/notifications/notificationStore.test.ts` — author tagging, duplicate
   handling, and room-change clearing.
+- `src/chat/chatCommands.test.ts` — slash parsing: emote recognition, case,
+  first-word handling, and unknown-command notices.
 - `e2e/chat.spec.ts` — town chat across deep-linked areas, farm delivery and
-  isolation, leaving a room, typing freeze, and `[GRANGE]` notices.
+  isolation, leaving a room, typing freeze, `[GRANGE]` notices, and slash
+  emotes vs. rejected unknown commands.
