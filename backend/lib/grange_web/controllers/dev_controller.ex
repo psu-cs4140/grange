@@ -116,6 +116,37 @@ defmodule GrangeWeb.DevController do
     end
   end
 
+  @doc """
+  Gives the signed-in player their own horse, for e2e coverage.
+
+  Body: optional `{"color": "blackhorse"}`. Until the tomato quest hands over
+  the first horse in-game, this is the only way a test can reach that state.
+  """
+  def horse(conn, params) do
+    case Accounts.resolve_token(get_session(conn, @session_key)) do
+      {:ok, user} ->
+        FarmStore.ensure(user.username)
+        set_player_horse(conn, user.username, Map.get(params, "color", "blackhorse"))
+
+      :error ->
+        unauthorized(conn)
+    end
+  end
+
+  defp set_player_horse(conn, owner, color) do
+    if is_binary(color) and color in ~w(blackhorse pintohorse whitehorse) do
+      case FarmStore.set_horse(owner, color) do
+        {:ok, farm} ->
+          json(conn, %{ok: true, farm: farm})
+
+        {:error, reason} ->
+          conn |> put_status(:bad_request) |> json(%{ok: false, error: reason})
+      end
+    else
+      conn |> put_status(:bad_request) |> json(%{ok: false, error: "invalid color"})
+    end
+  end
+
   @doc "Unlocks the train for the signed-in player for e2e coverage."
   def train(conn, _params) do
     case Accounts.resolve_token(get_session(conn, @session_key)) do

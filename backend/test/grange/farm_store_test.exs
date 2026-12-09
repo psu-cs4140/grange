@@ -29,6 +29,23 @@ defmodule Grange.FarmStoreTest do
              Map.drop(view, [:time, :cycle_time_ms, :day_phase])
   end
 
+  test "a farm starts without a horse and can be given one" do
+    view = full_farm("Alice")
+    assert view.horse == nil
+
+    assert {:ok, given} = FarmStore.set_horse("Alice", "whitehorse")
+    assert given.horse == "whitehorse"
+    assert FarmStore.view("Alice").horse == "whitehorse"
+
+    # Clearing it puts the farm back on the starter herd.
+    assert {:ok, cleared} = FarmStore.set_horse("Alice", nil)
+    assert cleared.horse == nil
+  end
+
+  test "set_horse/2 refuses a farm that does not exist" do
+    assert {:error, "no farm"} = FarmStore.set_horse("Nobody", "blackhorse")
+  end
+
   test "tilling creates a tile and rejects a double till" do
     full_farm("Alice")
 

@@ -39,6 +39,7 @@ import { FarmToolInput } from "./farmToolInput";
 import { selectedFarmItem } from "./fenceActions";
 import { FenceLayer } from "./fenceRendering";
 import { FrameClock } from "./frameClock";
+import { farmHorseSpawns } from "./horseData";
 import { HorseRiding } from "./horseRiding";
 import { InputManager } from "./InputManager";
 import { MAP_HEIGHT, MAP_WIDTH, props } from "./mapData";
@@ -147,8 +148,9 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 			canOpenFarmEmotes(this.paused, this.fishing.isPaused, this.train.isParked()),
 		);
 
-		// Populate the grazing horses.
-		this.riding.spawn(this, farmWalkObstacles);
+		// Populate the herd: the farm's own horse once the storyline grants one,
+		// otherwise the starter herd.
+		this.riding.spawn(this, farmWalkObstacles, farmHorseSpawns(farm?.horse));
 
 		this.toolInput = new FarmToolInput({
 			owner: this.owner,
