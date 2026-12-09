@@ -1,4 +1,5 @@
 import type { Channel } from "phoenix";
+import { getEmote } from "../../shared/emotes";
 import type { ChatLine } from "../../shared/types";
 import { useEmoteStore } from "../emotes/emoteStore";
 import { useNotificationStore } from "../notifications/notificationStore";
@@ -138,6 +139,10 @@ export function sendChat(raw: string): boolean {
 		if (command.kind === "emote") {
 			// The wheel's own path: plays locally and publishes to the room.
 			useEmoteStore.getState().choose(command.emote);
+			const label = getEmote(command.emote)?.label ?? command.emote;
+			useNotificationStore
+				.getState()
+				.push(`You ${label.toLowerCase()}.`, "system");
 		} else {
 			useNotificationStore.getState().push(command.message, "error");
 		}

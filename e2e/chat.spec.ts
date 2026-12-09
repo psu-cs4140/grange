@@ -157,6 +157,7 @@ test("slash emotes reach the room and unknown commands are rejected", async ({
 	// `/cheer` plays the same emote as the wheel, delivered to the room.
 	await sendChat(emoter, "/cheer");
 	await waitForEmote(watcher, emoterName, "cheer");
+	await expectGameNotice(emoter, "You cheer.");
 
 	// An unknown command never leaves the sender; it reports the failure.
 	await sendChat(emoter, "/fly");

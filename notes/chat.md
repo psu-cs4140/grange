@@ -72,7 +72,8 @@ A chat line that starts with `/` is a command, parsed by
 
 - A known emote id (`/wave`, `/cheer`, `/dance`, `/sit`, `/sleep`, `/shrug`)
   runs the same path as the emote wheel: `useEmoteStore.choose` plays the pose
-  locally and `publishEmote` sends it to the joined room.
+  locally and `publishEmote` sends it to the joined room. The sender also sees a
+  `[GRANGE]` confirmation such as `You cheer.`
 - Any other slash word is a failed command: the line is never sent, and the
   sender sees a `[GRANGE]` notice such as
   `Unknown command /fly. Try /wave, /cheer, /dance, /sit, /sleep, /shrug.`
