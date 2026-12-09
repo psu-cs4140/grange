@@ -87,6 +87,24 @@ export function useWorldTravel({
 		[target, username, navigate, sceneRef, marketRef, engineRef],
 	);
 
+	/**
+	 * Rides into town instead of boarding the train. The horse stays on the
+	 * farm, so the player walks into the marketplace on foot.
+	 */
+	const rideToMarketplace = useCallback(async () => {
+		if (!target) return;
+		sceneRef.current?.setMenuPaused(false);
+		if (target === username) {
+			await ensureSceneResources("marketplace");
+			await engineRef.current?.goToScene("marketplace", {
+				sceneActivationData: {},
+			});
+		} else {
+			markTrainArrival("marketplace");
+			navigate("/world");
+		}
+	}, [target, username, navigate, sceneRef, engineRef]);
+
 	const openTravelMenu = useCallback(
 		(location: TrainLocation, onCancel: () => void) => {
 			const hasTrain = useGameStore.getState().activeFarm?.has_train !== false;
@@ -121,5 +139,5 @@ export function useWorldTravel({
 		);
 	}, [openTravelMenu, marketRef]);
 
-	return { openFarmTravelMenu, openMarketplaceTravelMenu };
+	return { openFarmTravelMenu, openMarketplaceTravelMenu, rideToMarketplace };
 }

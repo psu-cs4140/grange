@@ -99,6 +99,7 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 		private readonly onOpenSign: () => void,
 		onOpenTravel: () => void,
 		private readonly onOpenSignTravel?: () => void,
+		onRideToMarketplace?: () => void,
 	) {
 		super();
 		this.fishing = new FarmFishing(isOwner, onFish, (prompt) =>
@@ -109,6 +110,7 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 			onAreaChange,
 			onOpenTravel,
 			isNightNow,
+			onRideToMarketplace,
 		);
 		this.riding = new HorseRiding((prompt) =>
 			this.fishing.setRidePrompt(prompt),

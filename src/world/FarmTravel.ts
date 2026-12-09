@@ -18,6 +18,7 @@ export class FarmTravel {
 		private readonly onAreaChange: (area: WorldArea) => void,
 		private readonly onOpenMenu: () => void,
 		private readonly isNight: () => boolean = () => false,
+		private readonly onRideToMarketplace: (() => void) | null = null,
 	) {}
 
 	/**
@@ -54,6 +55,7 @@ export class FarmTravel {
 		onOpenBrewery: (() => void) | null = null,
 		signPrompt: string | null = null,
 		onUseSign: (() => void) | null = null,
+		mounted = false,
 	): void {
 		// A nearby gate owns the prompt and the E key while it is in range.
 		if (gatePrompt) {
@@ -88,6 +90,19 @@ export class FarmTravel {
 		}
 		const nearTrain = isNearFarmTrain(player.pos.x, player.pos.y);
 		const night = nearTrain && this.isNight();
+		// A rider at the station skips the train entirely — this is the way into
+		// the marketplace once the train is still locked.
+		if (nearTrain && mounted && this.onRideToMarketplace) {
+			this.setPrompt(
+				night
+					? "The Hub World Market is closed at night."
+					: "Press E to ride to the marketplace",
+			);
+			if (night || !input.consumePress("KeyE")) return;
+			this.setPrompt(null);
+			this.onRideToMarketplace();
+			return;
+		}
 		const canBoard = nearTrain && train.canBoard() && !night;
 		this.setPrompt(
 			night

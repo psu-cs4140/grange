@@ -81,7 +81,17 @@ export class HorseRiding {
 	 * Runs mount/dismount input and prompts the nearest horse. Call after the
 	 * gate, train, house, and barn interactions so their E press wins.
 	 */
-	update(player: ex.Actor, input: InputManager): void {
+	update(
+		player: ex.Actor,
+		input: InputManager,
+		suppressed = false,
+	): void {
+		// The station's ride-to-town prompt owns E while a mounted player
+		// stands there, so the dismount prompt has to stand down.
+		if (suppressed) {
+			this.setPrompt(null);
+			return;
+		}
 		const horse = this.ridden;
 		if (horse) {
 			this.setPrompt("Press E or Enter to dismount");

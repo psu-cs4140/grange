@@ -53,6 +53,7 @@ interface SceneCallbacks {
 	openBrewery: () => void;
 	openFarmTravelMenu: () => void;
 	openMarketplaceTravelMenu: () => void;
+	rideToMarketplace?: () => void;
 	openSignTravel?: () => void;
 	openMarketWalt?: () => void;
 	openScriptedPoker?: () => void;
@@ -120,6 +121,7 @@ export function useWorldEngine(
 			() => optionsRef.current.openSign(),
 			() => optionsRef.current.openFarmTravelMenu(),
 			() => optionsRef.current.openSignTravel?.(),
+			() => optionsRef.current.rideToMarketplace?.(),
 		);
 		scene.onFarmUpdate = (snapshot) => {
 			if (cancelled) return;
