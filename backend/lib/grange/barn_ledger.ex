@@ -21,7 +21,8 @@ defmodule Grange.BarnLedger do
 
   # Finished produce and drinks, which live in `barn_items`.
   @produce_items ~w(tomato wheat lettuce midas_wheat frost_lettuce sunburst_tomato
-                    beer tomato_juice lettuce_juice)
+                    beer tomato_juice lettuce_juice
+                    luck_potion growth_potion speed_potion capital_gain_potion)
 
   # Durable personal items, which live in `player_items`.
   @rod_items ~w(bamboo fiberglass carbon master)

@@ -2,6 +2,7 @@ import * as ex from "excalibur";
 import type { FarmToolId } from "../../shared/farm";
 import type { ActiveFarm } from "../../shared/types";
 import { isChatComposing } from "../chat/chatStore";
+import { playerSpeedMultiplier } from "../effects/playerEffects";
 import { isEmoteWheelOpen } from "../emotes/emoteStore";
 import { isInventoryBlockingInput } from "../inventory/inventoryStore";
 import { farmToolForItem } from "../inventory/items";
@@ -249,7 +250,8 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 		this.emotes.cancelOnAction(this.inputManager);
 		moveFarmPlayer(
 			this.player, this.camera, engine, this.riding,
-			this.inputManager.getMovementVector(), step, this.combo.moveSpeed,
+			this.inputManager.getMovementVector(), step,
+			this.combo.moveSpeed * playerSpeedMultiplier(),
 			farm?.land_level ?? 0, this.hud.landBorderHint, (pos) => this.hud.trackPlayer(pos),
 		);
 

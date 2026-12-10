@@ -226,3 +226,35 @@ The value comes from `Application.get_env(:grange, :grow_ms, 10_000)`, so
 
 Nothing else changes: the client never simulates growth, so the shortened clock
 is invisible outside the server's tile states.
+
+## 10. Brewery, Drinks & Potions
+
+The brewery (`Grange.Brewing`) loads **10 of one crop** and brews one finished
+item after the batch timer (`brew_ms/0`, one hour in normal play; e2e sets
+`GRANGE_BREW_MS=100`). Input is taken from the barn, and the output returns to
+the barn, so `barnSync` can mirror it into the player inventory.
+
+| Crop | Output |
+| --- | --- |
+| Wheat | Beer |
+| Tomato | Tomato Juice |
+| Lettuce | Lettuce Juice |
+| Midas Wheat | Growth Potion |
+| Frost-Crisp Lettuce | Capital Gain Potion |
+| Sun-Burst Tomato | Speed Potion |
+
+Every finished batch also has a 2% chance to add a bonus Luck Potion. Potions
+are owner-only consumables (`Grange.Potions`) and never affect a visitor or
+another farm:
+
+- **Luck Potion** — permanent +1 luck. Luck adds to fishing, gives a 5% chance
+  per point of one extra harvested crop, and a 2% chance per point of a rare
+  seed for the crop family (capped at +60% / +30%).
+- **Growth Potion** — instantly sets every planted/watered crop on the owner's
+  farm to `ready`.
+- **Speed Potion** — permanent +5% walk speed, stacking to +20% (four potions).
+- **Capital Gain Potion** — instantly credits 10,000 Grangecoin.
+
+Bonuses live in `player_effects` (`Grange.PlayerEffects`) and are mirrored to
+`src/effects/playerEffects.ts`. Harvest luck is applied by
+`Grange.HarvestLuck`; speed multiplies walking in both the farm and hub scenes.

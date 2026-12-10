@@ -33,6 +33,14 @@ defmodule Grange.BarnStorageTest do
     assert FarmStore.view("Alice").storage == %{"tomato" => 5}
   end
 
+  test "underscore item ids such as potions and juices can be stored" do
+    FarmStore.ensure("Alice")
+    Barn.add("Alice", "luck_potion", 2)
+
+    assert {:ok, view} = action("deposit", "luck_potion", 2)
+    assert view.storage == %{"luck_potion" => 2}
+  end
+
   test "withdrawals remove stored items and clear empty entries" do
     FarmStore.ensure("Alice")
     action("deposit", "seed-bag", 10)

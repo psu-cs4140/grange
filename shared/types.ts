@@ -102,6 +102,16 @@ export type BreweryAction =
 	| { kind: "remove" }
 	| { kind: "start" };
 
+/** Permanent, owner-only potion bonuses mirrored from `player_effects`. */
+export interface PlayerEffects {
+	/** Luck Potion points: fishing, bonus produce, and rare seeds. */
+	luck: number;
+	/** Speed Potion stacks, 0..4. */
+	speed: number;
+	/** Derived walking-speed percentage, 0..20. */
+	speed_percent: number;
+}
+
 /** The full field and barn inventory for one farm. */
 export interface ActiveFarm {
 	owner: string;

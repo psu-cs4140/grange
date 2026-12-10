@@ -145,6 +145,14 @@ defmodule GrangeWeb.FarmChannel do
   def handle_in("useCatalyst", _payload, socket),
     do: {:reply, {:error, %{error: "invalid catalyst"}}, socket}
 
+  @impl true
+  def handle_in("usePotion", %{"item" => item}, socket) when is_binary(item) do
+    authorize_owner(socket, fn owner -> FarmChannelActions.use_potion(socket, owner, item) end)
+  end
+
+  def handle_in("usePotion", _payload, socket),
+    do: {:reply, {:error, %{error: "invalid potion"}}, socket}
+
   # The farmhand's quest is owner-only: he stands on the owner's farm and
   # trades from the owner's barn and wallet.
   @impl true

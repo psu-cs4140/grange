@@ -5,7 +5,9 @@ import type {
 	FarmSummary,
 	NpcQuestStatus,
 	Player,
+	PlayerEffects,
 } from "../shared/types";
+import { setPlayerEffects } from "./effects/playerEffects";
 import { countItem, useInventoryStore } from "./inventory/inventoryStore";
 import { reconcileServerItems } from "./inventory/itemSync";
 import type { ItemId } from "./inventory/items";
@@ -20,7 +22,10 @@ let serverItems: Record<string, number> | null = null;
 
 export function setAuthToken(token: string | null): void {
 	authToken = token;
-	if (!token) serverItems = null;
+	if (!token) {
+		serverItems = null;
+		setPlayerEffects(null);
+	}
 }
 
 /** Single shared connection for the whole SPA. */
@@ -54,6 +59,14 @@ export interface CatalystAck extends Ack {
 		applies_at: number;
 	};
 	items?: Record<string, number>;
+}
+
+/** Reply to drinking a potion, carrying the refreshed account effects. */
+export interface PotionAck extends Ack {
+	effects?: PlayerEffects;
+	balance?: number;
+	grown?: number;
+	farm?: ActiveFarm;
 }
 
 export interface FarmSettings {
@@ -112,15 +125,17 @@ function joinLobby(): Channel {
 	channel
 		.join()
 		.receive("ok", (payload: unknown) => {
-			const { players, farms, items, time } = payload as {
+			const { players, farms, items, effects, time } = payload as {
 				players: Player[];
 				farms: FarmSummary[];
 				items?: Record<string, number>;
+				effects?: PlayerEffects;
 				time?: WorldTime;
 			};
 			useGameStore.getState().setPlayers(players);
 			useGameStore.getState().setFarms(farms);
 			if (time) useGameStore.getState().setWorldTime(time);
+			setPlayerEffects(effects);
 			applyServerItems(items);
 		})
 		.receive("error", () => {

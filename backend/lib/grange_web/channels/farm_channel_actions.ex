@@ -8,7 +8,8 @@ defmodule GrangeWeb.FarmChannelActions do
     FarmStore,
     Inventory,
     NpcQuest,
-    PlayerItems
+    PlayerItems,
+    Potions
   }
 
   # Farm actions require owner or an enabled visitor-edit flag.
@@ -73,6 +74,17 @@ defmodule GrangeWeb.FarmChannelActions do
 
       {:error, reason} ->
         {:reply, {:error, %{error: reason, items: PlayerItems.map(owner)}}, socket}
+    end
+  end
+
+  def use_potion(socket, owner, item) do
+    case Potions.use(owner, item) do
+      {:ok, result} ->
+        {:ok, farm} = FarmStore.refresh(owner)
+        {:reply, {:ok, Map.put(result, :farm, farm)}, socket}
+
+      {:error, reason} ->
+        {:reply, {:error, %{error: reason}}, socket}
     end
   end
 

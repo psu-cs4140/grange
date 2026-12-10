@@ -1,3 +1,4 @@
+import { POTION_IDS } from "../../shared/potions";
 import { CROP_ITEMS, type ItemId } from "../inventory/items";
 
 /** Barn keys that are not crops but still mirror into the player inventory. */
@@ -5,6 +6,7 @@ const BREW_OUTPUT_ITEMS: Record<string, ItemId> = {
 	beer: "beer",
 	tomato_juice: "tomato_juice",
 	lettuce_juice: "lettuce_juice",
+	...Object.fromEntries(POTION_IDS.map((id) => [id, id])),
 };
 
 const BARN_ITEMS: Record<string, ItemId> = {

@@ -5,6 +5,7 @@ import type { MovablePropKey } from "../world/mapData";
 import type { AnimalId } from "../world/livestockData";
 import { BREW_ITEM_DEFS, type BrewItemId } from "./brewItems";
 import { MATERIAL_ITEM_DEFS, type MaterialItemId } from "./materialItems";
+import { POTION_ITEM_DEFS, type PotionItemId } from "./potionItems";
 import { CATALYST_ITEMS, FISH_ITEMS, ROD_ITEMS } from "./specialItems";
 
 export type ItemId =
@@ -36,6 +37,7 @@ export type ItemId =
 	| "sprinkler"
 	| MaterialItemId
 	| BrewItemId
+	| PotionItemId
 	| AnimalId
 	| RodId
 	| FishId
@@ -49,7 +51,7 @@ export type ItemKind =
 	| "building"
 	| "animal"
 	| "material"
-	| "drink"
+	| "drink" | "potion"
 	| "catalyst";
 
 export interface ItemDef {
@@ -76,7 +78,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
 		id: "milk", name: "Milk", kind: "drink", maxStack: 99,
 		icon: "/assets/items/milk.webp", description: "A fresh bottle of milk collected from a cow.",
 	},
-	...BREW_ITEM_DEFS,
+	...BREW_ITEM_DEFS, ...POTION_ITEM_DEFS,
 	...ROD_ITEMS,
 	...FISH_ITEMS,
 	...CATALYST_ITEMS,

@@ -56,7 +56,20 @@ defmodule Grange.BrewingTest do
     assert lettuce.brewery.output_item == "lettuce_juice"
   end
 
-  test "ten crops are required and rare crops are rejected" do
+  test "frost lettuce and sun-burst tomato make their potions" do
+    build()
+    Barn.add("Alice", "frost_lettuce", 10)
+    Barn.add("Alice", "sunburst_tomato", 10)
+
+    assert {:ok, capital} = action("Alice", "insert", %{"item" => "frost_lettuce"})
+    assert capital.brewery.output_item == "capital_gain_potion"
+    assert {:ok, _} = action("Alice", "remove")
+
+    assert {:ok, speed} = action("Alice", "insert", %{"item" => "sunburst_tomato"})
+    assert speed.brewery.output_item == "speed_potion"
+  end
+
+  test "ten crops are required and rare crops make potions" do
     build()
     Barn.add("Alice", "wheat", 9)
     Barn.add("Alice", "midas_wheat", 10)
@@ -64,9 +77,9 @@ defmodule Grange.BrewingTest do
     assert {:error, "you need 10 wheat in your barn"} =
              action("Alice", "insert", %{"item" => "wheat"})
 
-    assert {:error, message} = action("Alice", "insert", %{"item" => "midas_wheat"})
-    assert message =~ "standard wheat"
-    assert Barn.map("Alice")["midas_wheat"] == 10
+    assert {:ok, inserted} = action("Alice", "insert", %{"item" => "midas_wheat"})
+    assert inserted.brewery.output_item == "growth_potion"
+    assert Barn.map("Alice")["midas_wheat"] == 0
   end
 
   test "a batch can only be brewing once" do
@@ -89,6 +102,12 @@ defmodule Grange.BrewingTest do
     assert {:ok, removed} = action("Alice", "remove")
     assert removed.brewery.input_item == nil
     assert Barn.map("Alice")["wheat"] == 10
+  end
+
+  test "the 2% luck bonus is a deterministic roll" do
+    assert Brewing.luck_bonus_chance() == 0.02
+    assert Brewing.luck_bonus?(fn -> 0.01 end)
+    refute Brewing.luck_bonus?(fn -> 0.5 end)
   end
 
   test "no brewery means no brewing" do

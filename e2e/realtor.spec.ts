@@ -106,20 +106,24 @@ test("a player with materials and coin can build the brewery", async ({
 	await clickWorld(page, 576, 576);
 	await expect(page.locator('[data-item="brewery"]')).toHaveCount(0);
 
-	// The placed brewery opens a screen; rare crops are rejected with a reason.
+	// The placed brewery opens a screen. Rare crops brew potions, and standard
+	// crops still brew drinks.
 	await page.request.post(`${BASE}/api/dev/npc`, {
-		data: { barn: { wheat: 10 } },
+		data: { barn: { wheat: 10, midas_wheat: 10 } },
 	});
 	await expect(page.getByTestId("travel-prompt")).toContainText("brewery");
 	await useDoor(page);
 	await expect(page.getByTestId("brewery-window")).toBeVisible();
+
 	await page.getByTestId("brewery-crop-midas_wheat").click();
-	await expect(page.getByTestId("brewery-message")).toContainText(
-		"standard wheat",
+	await expect(page.getByTestId("brewery-start")).toBeEnabled();
+	await page.getByTestId("brewery-start").click();
+	await expect(page.getByTestId("brewery-last-output")).toContainText(
+		"Growth Potion",
+		{ timeout: 15_000 },
 	);
 
 	await page.getByTestId("brewery-crop-wheat").click();
-	await expect(page.getByTestId("brewery-start")).toBeEnabled();
 	await page.getByTestId("brewery-start").click();
 	await expect(page.getByTestId("brewery-last-output")).toContainText("Beer", {
 		timeout: 15_000,
@@ -127,4 +131,5 @@ test("a player with materials and coin can build the brewery", async ({
 
 	await page.getByTestId("brewery-close").click();
 	await expect(page.locator('[data-item="beer"]')).toHaveCount(1);
+	await expect(page.locator('[data-item="growth_potion"]')).toHaveCount(1);
 });

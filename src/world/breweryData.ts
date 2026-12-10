@@ -4,17 +4,20 @@ import { type CropId, STANDARD_CROPS, CROPS } from "../../shared/crops";
 export const BREW_BATCH_SIZE = 10;
 export const BREW_HOUR_MS = 3_600_000;
 
-/** Standard crop -> finished drink id. Rare crops are intentionally rejected. */
+/** Crop -> finished drink or potion id. */
 export const BREW_RECIPES: Partial<Record<CropId, string>> = {
 	wheat: "beer",
 	tomato: "tomato_juice",
 	lettuce: "lettuce_juice",
+	midas_wheat: "growth_potion",
+	frost_lettuce: "capital_gain_potion",
+	sunburst_tomato: "speed_potion",
 };
 
 export const BREW_EXPLANATION =
-	"The brewery ferments 10 of one standard crop. Wheat becomes beer, tomatoes become tomato juice, and lettuce becomes lettuce juice. Rare mutant crops are too delicate for the mash tun.";
+	"The brewery ferments 10 of one crop at a time. Wheat becomes beer, tomatoes become tomato juice, and lettuce becomes lettuce juice. Rare crops become potions: Midas Wheat becomes a Growth Potion, Frost-Crisp Lettuce a Capital Gain Potion, and Sun-Burst Tomato a Speed Potion.";
 
-/** Standard crops first, then the rare varieties the brewery rejects. */
+/** Standard crops first, then the rare varieties used for potions. */
 export const BREW_CROP_ORDER: CropId[] = [
 	...STANDARD_CROPS,
 	...(Object.keys(CROPS) as CropId[]).filter(

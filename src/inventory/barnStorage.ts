@@ -150,6 +150,7 @@ export function isFarmMirroredItem(itemId: ItemId): boolean {
 	return (
 		kind === "crop" ||
 		kind === "drink" ||
+		kind === "potion" ||
 		kind === "animal" ||
 		itemId === "fence" ||
 		itemId === "gate" ||
