@@ -651,6 +651,11 @@ bottom-left feed with game notices.
 - **Composer.** `Enter` opens the composer (`src/chat/ChatInput.tsx`), `Enter`
   sends, `Escape` cancels. `E` is the only interact key now; the old
   `E`/`Enter` alias is gone so Enter can never interact by accident.
+- **Slash commands.** A leading `/` is a command parsed by
+  `src/chat/chatCommands.ts`: a known emote id (`/cheer`, `/wave`, …) runs the
+  wheel's emote path (local pose + room broadcast) and confirms with a
+  `[GRANGE]` notice, and any other slash word is rejected locally with a
+  `[GRANGE]` failed-command notice instead of being sent.
 - **Input freeze.** `isChatComposing()` (`src/chat/chatStore.ts`) makes
   `InputManager` ignore movement/interact keys, and `WalkingScene`,
   `FarmMapScene`, and `FarmToolInput` freeze the player while the composer is

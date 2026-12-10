@@ -1,7 +1,10 @@
 import type { Channel } from "phoenix";
+import { getEmote } from "../../shared/emotes";
 import type { ChatLine } from "../../shared/types";
+import { useEmoteStore } from "../emotes/emoteStore";
 import { useNotificationStore } from "../notifications/notificationStore";
 import { reasonOf, socket } from "../socket";
+import { parseChatCommand } from "./chatCommands";
 
 /** Mirrors `Grange.Chat.max_length/0`; the input also enforces it. */
 export const CHAT_MAX_LENGTH = 200;
@@ -125,10 +128,27 @@ function activeChannel(): Channel | null {
 }
 
 /**
- * Sends a line to the current room. Returns false when there is nothing to
- * send or no room is joined, so the composer can keep its draft.
+ * Sends a line to the current room. A leading `/` is a command: a known emote
+ * id plays that emote, and anything else reports a failed command. Returns false
+ * when there is nothing to send or no room is joined, so the composer can keep
+ * its draft.
  */
 export function sendChat(raw: string): boolean {
+	const command = parseChatCommand(raw);
+	if (command) {
+		if (command.kind === "emote") {
+			// The wheel's own path: plays locally and publishes to the room.
+			useEmoteStore.getState().choose(command.emote);
+			const label = getEmote(command.emote)?.label ?? command.emote;
+			useNotificationStore
+				.getState()
+				.push(`You ${label.toLowerCase()}.`, "system");
+		} else {
+			useNotificationStore.getState().push(command.message, "error");
+		}
+		return true;
+	}
+
 	const text = raw.trim();
 	if (!text) return false;
 	if (text.length > CHAT_MAX_LENGTH) {

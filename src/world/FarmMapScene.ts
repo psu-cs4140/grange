@@ -199,8 +199,7 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 		context: ex.SceneActivationContext<SceneActivationData>,
 	): void {
 		if (this.deactivated) this.inputManager = new InputManager();
-		this.deactivated = false;
-		this.paused = false;
+		this.deactivated = false; this.paused = false;
 		this.frameClock.reset();
 		this.travel.activate();
 		if (context.data?.spawn) {
@@ -290,15 +289,13 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 
 	/** Freezes the scene while the fishing overlay is open. */
 	setOverlayPaused(paused: boolean): void {
-		this.paused = paused;
-		this.fishing.setPaused(paused);
+		this.paused = paused; this.fishing.setPaused(paused);
 		pauseFarmScene(this.inputManager, this.player, paused);
 	}
 
 	/** Freezes movement while a farmhouse, brewery, or train-menu overlay is open. */
 	setMenuPaused(paused: boolean): void {
-		this.paused = paused;
-		pauseFarmScene(this.inputManager, this.player, paused);
+		this.paused = paused; pauseFarmScene(this.inputManager, this.player, paused);
 	}
 
 	/** Plays the train's departure, resolving once it has left the screen. */
