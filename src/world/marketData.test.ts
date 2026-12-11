@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { CROPS } from "../../shared/crops";
+import {
+	TRAIN_UPGRADE_IDS,
+	TRAIN_UPGRADE_PRICES,
+} from "../../shared/train";
+import { CROPS, STANDARD_CROPS } from "../../shared/crops";
 import { FISH, FISH_ORDER, RODS, ROD_ORDER } from "./fishingData";
 import {
 	clampQuantity,
@@ -15,13 +19,13 @@ describe("market definitions", () => {
 		expect(MARKETS.seed.defaultCategory).toBe("seeds");
 	});
 
-	it("gives the produce market sell, fish, rods, tools, and train tabs", () => {
+	it("gives the produce market sell, animal products, fish, rods, and tools tabs", () => {
 		expect(MARKETS.produce.categories).toEqual([
 			"sell",
+			"animal-products",
 			"fish",
 			"rods",
 			"tools",
-			"train",
 		]);
 		expect(MARKETS.produce.defaultCategory).toBe("sell");
 	});
@@ -95,11 +99,20 @@ describe("market definitions", () => {
 
 	it("offers the sprinkler at the hardware store", () => {
 		expect(MARKETS.hardware.categories).toEqual([
+			"materials",
 			"equipment",
 			"build",
 			"supplies",
 		]);
-		expect(MARKETS.hardware.defaultCategory).toBe("equipment");
+		expect(MARKETS.hardware.defaultCategory).toBe("materials");
+		expect(MARKET_CATEGORIES.materials.items).toEqual([
+			"wood-plank",
+			"stone",
+			"nails",
+		]);
+		expect(MARKET_ITEMS["wood-plank"].price).toBe(20);
+		expect(MARKET_ITEMS.stone.price).toBe(15);
+		expect(MARKET_ITEMS.nails.price).toBe(5);
 		expect(MARKET_CATEGORIES.supplies.items).toEqual(["sprinkler"]);
 		expect(MARKET_CATEGORIES.equipment.items).toEqual([
 			"hoe",
@@ -114,6 +127,20 @@ describe("market definitions", () => {
 		expect(MARKET_ITEMS.gate.price).toBe(25);
 	});
 
+	it("sells the train upgrades at the depot, priced from the shared rules", () => {
+		expect(MARKETS["train-depot"].categories).toEqual(["train"]);
+		expect(MARKETS["train-depot"].defaultCategory).toBe("train");
+		expect(MARKET_CATEGORIES.train.items).toEqual([
+			"train-engine",
+			"train-cart",
+			"train-cart-upgrade",
+		]);
+		for (const id of TRAIN_UPGRADE_IDS) {
+			expect(MARKET_ITEMS[id].kind).toBe("buy");
+			expect(MARKET_ITEMS[id].price).toBe(TRAIN_UPGRADE_PRICES[id]);
+		}
+	});
+
 	it("clamps sell quantities into the 1..max range", () => {
 		expect(clampQuantity(5, 10)).toBe(5);
 		expect(clampQuantity(0, 10)).toBe(1);
@@ -121,6 +148,31 @@ describe("market definitions", () => {
 		expect(clampQuantity(99, 10)).toBe(10);
 		expect(clampQuantity(3, 0)).toBe(1);
 		expect(clampQuantity(Number.NaN, 10)).toBe(1);
+	});
+});
+
+describe("crop economy", () => {
+	it("makes every standard crop profitable on its first harvest", () => {
+		for (const crop of STANDARD_CROPS) {
+			const def = CROPS[crop];
+			expect(def.seedCost).toBeGreaterThan(0);
+			expect(def.sellValue).toBeGreaterThan(def.seedCost);
+		}
+	});
+
+	it("pays more for rare variants than their standard family", () => {
+		expect(CROPS.midas_wheat.sellValue).toBeGreaterThan(CROPS.wheat.sellValue);
+		expect(CROPS.frost_lettuce.sellValue).toBeGreaterThan(
+			CROPS.lettuce.sellValue,
+		);
+		expect(CROPS.sunburst_tomato.sellValue).toBeGreaterThan(
+			CROPS.tomato.sellValue,
+		);
+	});
+
+	it("rewards a tomato's second harvest more than a lettuce crop", () => {
+		const tomatoTotal = CROPS.tomato.sellValue * CROPS.tomato.harvests;
+		expect(tomatoTotal).toBeGreaterThan(CROPS.lettuce.sellValue);
 	});
 });
 

@@ -6,14 +6,17 @@ defmodule Grange.ItemCatalog do
   invented item ids and over-full stacks.
   """
 
-  @single_stack ~w(hoe watering-can scythe shovel bamboo fiberglass carbon master)
+  @single_stack ~w(hoe watering-can scythe shovel brewery bamboo fiberglass carbon master)
 
   @stackable ~w(
     seed-bag tomato wheat lettuce midas_wheat frost_lettuce sunburst_tomato
     wheat-seed lettuce-seed midas-wheat-seed frost-lettuce-seed sunburst-tomato-seed
+    blizzard-vial gilded-dust sun-shard
     fence gate farmhouse barn well bench sign barrel crate oak-tree pine-tree apple-tree
-    daisies marigolds blue-flowers sprinkler
-    cow hen sheep pig
+    daisies marigolds blue-flowers sprinkler wood-plank stone nails
+    beer tomato_juice lettuce_juice
+    luck_potion growth_potion speed_potion capital_gain_potion
+    cow hen sheep pig egg milk chicken beef mutton pork
     minnow bluegill carp catfish trout salmon golden-carp phishing loan-sharks-brother
   )
 

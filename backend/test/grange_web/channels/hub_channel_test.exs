@@ -75,6 +75,18 @@ defmodule GrangeWeb.HubChannelTest do
     assert %{x: 1136, y: 32} = meta("casino", "Clamp-Dave")
   end
 
+  test "move clamps into the expanded marketplace bounds" do
+    {_reply, west} = join_hub("Clamp-West", "marketplace")
+    ref = push(west, "move", %{"x" => -99_999, "y" => -99_999})
+    assert_reply(ref, :ok)
+    assert %{x: -496, y: -480} = meta("marketplace", "Clamp-West")
+
+    {_reply, east} = join_hub("Clamp-East", "marketplace")
+    ref = push(east, "move", %{"x" => 99_999, "y" => 99_999})
+    assert_reply(ref, :ok)
+    assert %{x: 2032, y: 752} = meta("marketplace", "Clamp-East")
+  end
+
   test "move ignores malformed payloads" do
     {_reply, socket} = join_hub("Bad-Erin", "casino")
 
@@ -89,5 +101,27 @@ defmodule GrangeWeb.HubChannelTest do
 
     assert meta("casino", "Area-Frank")
     assert meta("marketplace", "Area-Frank") == nil
+  end
+
+  test "an emote broadcasts to the room with the socket identity" do
+    {_reply, socket} = join_hub("Emote-Alice", "marketplace")
+    {_reply, _other} = join_hub("Emote-Bob", "marketplace")
+
+    ref = push(socket, "emote", %{"emote" => "wave", "name" => "Mallory"})
+    assert_reply(ref, :ok)
+
+    assert_broadcast("emote", %{name: "Emote-Alice", emote: "wave"})
+  end
+
+  test "an emote rejects unknown ids and throttles rapid repeats" do
+    {_reply, socket} = join_hub("Emote-Cara", "casino")
+
+    ref = push(socket, "emote", %{"emote" => "mystery"})
+    assert_reply(ref, :error, %{error: "unknown emote"})
+
+    assert_reply(push(socket, "emote", %{"emote" => "wave"}), :ok)
+
+    ref = push(socket, "emote", %{"emote" => "cheer"})
+    assert_reply(ref, :error, %{error: "emote ignored"})
   end
 end

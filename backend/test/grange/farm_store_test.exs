@@ -24,7 +24,9 @@ defmodule Grange.FarmStoreTest do
     assert view.gates == []
     assert view.gate_count == 2
     assert FarmStore.has_farm?("Alice")
-    assert full_farm("Alice") == view
+    # The world clock advances between reads, so compare everything but time.
+    assert Map.drop(full_farm("Alice"), [:time, :cycle_time_ms, :day_phase]) ==
+             Map.drop(view, [:time, :cycle_time_ms, :day_phase])
   end
 
   test "tilling creates a tile and rejects a double till" do
@@ -101,7 +103,15 @@ defmodule Grange.FarmStoreTest do
     grow("Alice", 5, 5)
 
     assert %{state: :ready} = tile_at("Alice", 5, 5)
-    assert {:ok, view} = FarmStore.action("Alice", %{"kind" => "harvest", "x" => 5, "y" => 5})
+
+    assert {:ok, view} =
+             FarmStore.action("Alice", %{
+               "kind" => "harvest",
+               "x" => 5,
+               "y" => 5,
+               "tool" => "scythe"
+             })
+
     assert view.barn["tomato"] == 1
     assert view.tomatoes == 1
     # Regrows instead of clearing.
@@ -156,7 +166,7 @@ defmodule Grange.FarmStoreTest do
     FarmStore.action("Alice", %{"kind" => "till", "x" => 0, "y" => 0})
     FarmStore.action("Alice", %{"kind" => "plant", "x" => 0, "y" => 0})
     grow("Alice", 0, 0)
-    FarmStore.action("Alice", %{"kind" => "harvest", "x" => 0, "y" => 0})
+    FarmStore.action("Alice", %{"kind" => "harvest", "x" => 0, "y" => 0, "tool" => "scythe"})
 
     assert {:ok, view} = FarmStore.sell("Alice", "tomato", 1)
     assert view.tomatoes == 0

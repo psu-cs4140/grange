@@ -7,7 +7,12 @@ import {
 	HOTBAR_SIZE,
 	layoutFromSnapshot,
 } from "./inventorySnapshot";
-import { reconcileItemCount } from "./itemCounts";
+import {
+	clearPreferredDropTarget,
+	consumePreferredDropTarget,
+	placeItemInAreas,
+	reconcileItemCount,
+} from "./itemCounts";
 import { ITEMS, type ItemId } from "./items";
 import { applySeedCounts } from "./seedCounts";
 
@@ -56,6 +61,8 @@ interface InventoryState {
 	selectedHotbar: number;
 	inventoryOpen: boolean;
 	barnOpen: boolean;
+	/** True while the train cargo window owns the screen. */
+	trainCargoOpen: boolean;
 	/** True once the account's full inventory snapshot has been applied (or failed). */
 	inventoryHydrated: boolean;
 	/** True only when the last snapshot came from the server. */
@@ -64,13 +71,14 @@ interface InventoryState {
 	setInventoryOpen: (open: boolean) => void;
 	toggleInventory: () => void;
 	setBarnOpen: (open: boolean) => void;
+	setTrainCargoOpen: (open: boolean) => void;
 	moveStack: (from: SlotRef, to: SlotRef) => void;
 	/** Sends a stack to the other area (hotbar <-> grid), topping up existing
 	 *  partial stacks of the same item first, then the first empty slot.
 	 *  Used by shift-click. */
 	quickMove: (from: SlotRef) => void;
 	splitHalf: (from: SlotRef, to: SlotRef) => void;
-	addItem: (itemId: ItemId, count: number) => number;
+	addItem: (itemId: ItemId, count: number, target?: SlotRef) => number;
 	/** Removes up to `count` of an item across slots. Returns how many were removed. */
 	removeItem: (itemId: ItemId, count: number) => number;
 	removeAt: (ref: SlotRef, count: number) => void;
@@ -92,6 +100,7 @@ export const useInventoryStore = create<InventoryState>((set, get) => ({
 	selectedHotbar: 0,
 	inventoryOpen: false,
 	barnOpen: false,
+	trainCargoOpen: false,
 	inventoryHydrated: false,
 	inventorySynced: false,
 
@@ -103,6 +112,7 @@ export const useInventoryStore = create<InventoryState>((set, get) => ({
 	setInventoryOpen: (open) => set({ inventoryOpen: open }),
 	toggleInventory: () => set((s) => ({ inventoryOpen: !s.inventoryOpen })),
 	setBarnOpen: (open) => set({ barnOpen: open }),
+	setTrainCargoOpen: (open) => set({ trainCargoOpen: open }),
 
 	moveStack: (from, to) => {
 		if (from.area === to.area && from.index === to.index) return;
@@ -189,35 +199,18 @@ export const useInventoryStore = create<InventoryState>((set, get) => ({
 		set({ grid: nextGrid, hotbar: nextHotbar });
 	},
 
-	addItem: (itemId, count) => {
+	addItem: (itemId, count, target) => {
 		if (count <= 0) return 0;
-		const max = ITEMS[itemId].maxStack;
 		const nextGrid = [...get().grid];
 		const nextHotbar = [...get().hotbar];
-		let remaining = count;
-		const areas: InventorySlot[][] = [nextHotbar, nextGrid];
-		if (max > 1) {
-			for (const list of areas) {
-				for (let i = 0; i < list.length && remaining > 0; i += 1) {
-					const slot = list[i];
-					if (slot.itemId === itemId && slot.count < max) {
-						const space = max - slot.count;
-						const take = Math.min(space, remaining);
-						list[i] = { itemId, count: slot.count + take };
-						remaining -= take;
-					}
-				}
-			}
-		}
-		for (const list of areas) {
-			for (let i = 0; i < list.length && remaining > 0; i += 1) {
-				if (!list[i].itemId) {
-					const take = Math.min(max, remaining);
-					list[i] = { itemId, count: take };
-					remaining -= take;
-				}
-			}
-		}
+		const resolved = target ?? consumePreferredDropTarget(itemId);
+		const remaining = placeItemInAreas(
+			nextGrid,
+			nextHotbar,
+			itemId,
+			count,
+			resolved,
+		);
 		set({ grid: nextGrid, hotbar: nextHotbar });
 		return remaining;
 	},
@@ -270,13 +263,13 @@ export const useInventoryStore = create<InventoryState>((set, get) => ({
 
 	setItemCount: (itemId, count) => {
 		const state = get();
-		const keepsEmptySlot = itemId === "fence" || itemId === "gate";
+		const target = consumePreferredDropTarget(itemId);
 		const next = reconcileItemCount(
 			state.grid,
 			state.hotbar,
 			itemId,
 			count,
-			keepsEmptySlot,
+			target,
 		);
 		set({ grid: next.grid, hotbar: next.hotbar });
 	},
@@ -298,16 +291,19 @@ export const useInventoryStore = create<InventoryState>((set, get) => ({
 
 	markInventoryHydrated: () => set({ inventoryHydrated: true }),
 
-	resetInventory: () =>
+	resetInventory: () => {
+		clearPreferredDropTarget();
 		set({
 			grid: buildInitialGrid(),
 			hotbar: buildInitialHotbar(),
 			selectedHotbar: 0,
 			inventoryOpen: false,
 			barnOpen: false,
+			trainCargoOpen: false,
 			inventoryHydrated: false,
 			inventorySynced: false,
-		}),
+		});
+	},
 }));
 
 /**
@@ -318,19 +314,9 @@ export function isInventoryBlockingInput(): boolean {
 	return (
 		useInventoryStore.getState().inventoryOpen ||
 		useInventoryStore.getState().barnOpen ||
+		useInventoryStore.getState().trainCargoOpen ||
 		usePauseStore.getState().paused
 	);
 }
 
-export function countItem(
-	state: Pick<InventoryState, "grid" | "hotbar">,
-	itemId: ItemId,
-): number {
-	let total = 0;
-	for (const slot of [...state.grid, ...state.hotbar]) {
-		if (slot.itemId === itemId) total += slot.count;
-	}
-	return total;
-}
-
-
+export { countItem, freeSpaceFor } from "./inventoryQueries";

@@ -21,8 +21,18 @@ defmodule GrangeWeb.Router do
     post("/auth/login", AuthController, :login)
     post("/auth/logout", AuthController, :logout)
     get("/auth/me", AuthController, :me)
+    post("/auth/verify-email", AuthController, :verify_email)
+    post("/auth/resend-verification", AuthController, :resend_verification)
+    post("/auth/request-password-reset", AuthController, :request_password_reset)
+    post("/auth/reset-password", AuthController, :reset_password)
 
     post("/economy/transaction", EconomyController, :transaction)
+    post("/casino/slots/spin", EconomyController, :spin_slots)
+    post("/casino/roulette/spin", EconomyController, :spin_roulette)
+    get("/casino/blackjack", EconomyController, :blackjack)
+    post("/casino/blackjack", EconomyController, :blackjack_action)
+    get("/casino/poker", EconomyController, :poker)
+    post("/casino/poker", EconomyController, :poker_action)
     post("/livestock/buy", LivestockController, :buy)
     get("/bank/balance", BankController, :balance)
     post("/bank/transfer", BankController, :transfer)
@@ -31,15 +41,30 @@ defmodule GrangeWeb.Router do
     get("/inventory", InventoryController, :index)
     put("/inventory", InventoryController, :replace)
     post("/inventory/buy", InventoryController, :buy)
+    post("/admin/item", InventoryController, :admin_grant)
 
     post("/hardware/buy", HardwareController, :buy)
+    post("/train/buy", TrainController, :buy)
+
+    get("/voice/ice", VoiceController, :ice)
+
+    get("/realtor", RealtorController, :index)
+    post("/realtor/build", RealtorController, :build)
 
     get("/state", HealthController, :state)
 
-    # Test hook: lets e2e runs start from a clean slate. Compiled out of
-    # production builds.
+    # Test hooks: let e2e runs start from a clean slate, jump the farmhand
+    # quest forward, and read back the verification/reset links the console
+    # mailer captured. Compiled out of production builds.
     if Application.compile_env(:grange, :enable_test_routes, false) do
       post("/reset", HealthController, :reset)
+      post("/dev/npc", DevController, :npc)
+      post("/dev/fund-wallet", DevController, :fund_wallet)
+      post("/dev/admin", DevController, :promote)
+      post("/dev/item", DevController, :item)
+      post("/dev/dawn", DevController, :dawn)
+      post("/dev/train", DevController, :train)
+      get("/auth/mailbox", AuthController, :mailbox)
     end
   end
 

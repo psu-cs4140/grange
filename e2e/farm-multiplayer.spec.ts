@@ -2,11 +2,15 @@ import { expect } from "@playwright/test";
 import {
 	BASE,
 	clickFarmTile,
+	clickWorld,
+	movePlayerNear,
+	playerPosition,
 	registerFast,
 	rideTrain,
 	TRAVEL_TIMEOUT,
 	multiplayerTest as test,
 	uniqueName,
+	unlockTrain,
 	waitForFarmPeer,
 	waitForWorld,
 	walkUntilPrompt,
@@ -15,16 +19,17 @@ import {
 test("farmhouse settings control visitors and farm presence", async ({
 	twoPlayers,
 }) => {
-	// Two browser contexts sharing four vCPUs with the other workers: the
-	// default 90s budget is tight when the runner is busy, and a timeout here
-	// aborts an otherwise-healthy run.
-	test.setTimeout(180_000);
+	// Two browser contexts sharing the runner with other workers: the default
+	// 90s budget is tight when the runner is busy, and a timeout here aborts an
+	// otherwise-healthy run.
+	test.setTimeout(240_000);
 
 	const [owner, guest] = await twoPlayers();
 	const ownerName = uniqueName("Owner");
 	const guestName = uniqueName("Guest");
 
 	await registerFast(owner, ownerName);
+	await unlockTrain(owner);
 
 	// The owner opens the farmhouse menu by standing beside the house.
 	await walkUntilPrompt(owner, ["a", "w"], "enter the farmhouse", 20_000);
@@ -43,6 +48,7 @@ test("farmhouse settings control visitors and farm presence", async ({
 
 	// The guest finds the now-public farm in the train menu.
 	await registerFast(guest, guestName);
+	await unlockTrain(guest);
 	await walkUntilPrompt(guest, ["d"], "board the train", TRAVEL_TIMEOUT);
 	await rideTrain(guest, `farm-${ownerName}`);
 	await expect(guest).toHaveURL(new RegExp(`/farms/${ownerName}$`), {
@@ -82,7 +88,20 @@ test("farmhouse settings control visitors and farm presence", async ({
 	);
 	await owner.getByTestId("house-close").click();
 
-	await expect(guest.locator("canvas")).toHaveAttribute(
+	// A shovel click on the visitor is a cosmetic bonk, not a farm edit.
+	const guestSpot = await playerPosition(guest);
+	expect(guestSpot).not.toBeNull();
+	if (!guestSpot) throw new Error("the guest has no reported position");
+	await movePlayerNear(owner, guestSpot.x + 40, guestSpot.y, 12, {
+		reach: 48,
+	});
+	await owner.keyboard.press("7");
+	const victim = await playerPosition(guest);
+	if (!victim) throw new Error("the guest moved out of the world");
+	await clickWorld(owner, victim.x, victim.y - 32);
+	await expect(owner.getByTestId("farm-hint")).toContainText("BONK!");
+
+	await expect(guest.locator("canvas.farm-map-canvas")).toHaveAttribute(
 		"aria-label",
 		/^Farm map/,
 	);

@@ -1,7 +1,9 @@
 import * as ex from "excalibur";
 import { CROPS, type CropId } from "../../shared/crops";
 import { fenceResources } from "./fenceResources";
+import { farmerEmoteImage } from "./farmerEmotes";
 import { farmerImage } from "./farmerSprite";
+import { horseResources, placeholderSquareImage } from "./horseResources";
 import type { PropKey, TerrainKey } from "./mapData";
 
 export const image = (path: string) =>
@@ -26,20 +28,22 @@ export const smokeBigImage = image("transport/smokeBig.png");
 export const smokeImages = [smokeSmallImage, smokeMedImage, smokeBigImage];
 
 /** One image per growth stage of every registered crop. */
-export const cropStageImages: Record<CropId, ex.ImageSource[]> = Object.fromEntries(
-	(Object.keys(CROPS) as CropId[]).map((id) => [
-		id,
-		CROPS[id].stages.map((file) => image(`crops/${file}`)),
-	]),
-) as Record<CropId, ex.ImageSource[]>;
+export const cropStageImages: Record<CropId, ex.ImageSource[]> =
+	Object.fromEntries(
+		(Object.keys(CROPS) as CropId[]).map((id) => [
+			id,
+			CROPS[id].stages.map((file) => image(`crops/${file}`)),
+		]),
+	) as Record<CropId, ex.ImageSource[]>;
 
 /** Harvested-produce icon per crop, used by the inventory and hotbar. */
-export const cropHarvestedImages: Record<CropId, ex.ImageSource> = Object.fromEntries(
-	(Object.keys(CROPS) as CropId[]).map((id) => [
-		id,
-		image(`crops/${CROPS[id].harvested}`),
-	]),
-) as Record<CropId, ex.ImageSource>;
+export const cropHarvestedImages: Record<CropId, ex.ImageSource> =
+	Object.fromEntries(
+		(Object.keys(CROPS) as CropId[]).map((id) => [
+			id,
+			image(`crops/${CROPS[id].harvested}`),
+		]),
+	) as Record<CropId, ex.ImageSource>;
 
 export const scytheImages = {
 	basic: image("tools/scythe_basic.webp"),
@@ -56,6 +60,7 @@ export const sweepFxImages = [
 export const propImages: Record<PropKey, ex.ImageSource> = {
 	farmhouse: image("farm/buildings/farmhouse.webp"),
 	barn: image("farm/buildings/barn.webp"),
+	brewery: image("marketplace/realtor/brewery.png"),
 	"oak-tree": image("farm/plants/oak-tree.webp"),
 	"pine-tree": image("farm/plants/pine-tree.webp"),
 	"apple-tree": image("farm/plants/apple-tree.webp"),
@@ -74,6 +79,9 @@ export const resources = [
 	terrainImage,
 	...fenceResources,
 	farmerImage,
+	farmerEmoteImage,
+	...horseResources,
+	placeholderSquareImage,
 	trainTracksImage,
 	...trainFrameImages,
 	...smokeImages,

@@ -11,13 +11,22 @@ defmodule GrangeWeb.LobbyChannel do
 
   alias Grange.Accounts
   alias Grange.FarmStore
+  alias Grange.PlayerEffects
   alias Grange.PlayerItems
 
   @impl true
   def join("lobby", _payload, socket) do
     GrangeWeb.Endpoint.subscribe("lobby")
     ensure_farm(socket)
-    {:ok, %{players: players(), farms: FarmStore.summaries(), items: items(socket)}, socket}
+
+    {:ok,
+     %{
+       players: players(),
+       farms: FarmStore.summaries(),
+       items: items(socket),
+       effects: effects(socket),
+       time: Grange.WorldClock.snapshot()
+     }, socket}
   end
 
   @impl true
@@ -73,8 +82,22 @@ defmodule GrangeWeb.LobbyChannel do
 
   defp items(socket) do
     case socket.assigns[:user] do
-      %{username: username} -> PlayerItems.map(username)
-      _ -> %{}
+      %{username: username} = user ->
+        # Re-read admin status from the database instead of trusting the socket.
+        if Accounts.admin?(Map.get(user, :id)),
+          do: PlayerItems.grant_all_catalysts(username)
+
+        PlayerItems.map(username)
+
+      _ ->
+        %{}
+    end
+  end
+
+  defp effects(socket) do
+    case socket.assigns[:user] do
+      %{username: username} -> PlayerEffects.view(username)
+      _ -> %{luck: 0, speed: 0, speed_percent: 0}
     end
   end
 

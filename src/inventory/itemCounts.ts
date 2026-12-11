@@ -1,17 +1,95 @@
 import type { LayoutSlot } from "./inventorySnapshot";
 import { ITEMS, type ItemId } from "./items";
 
+export interface DropTargetRef {
+	area: "grid" | "hotbar";
+	index: number;
+}
+
+const preferredDropTargets = new Map<ItemId, DropTargetRef>();
+
+export function setPreferredDropTarget(
+	itemId: ItemId,
+	target: DropTargetRef,
+): void {
+	preferredDropTargets.set(itemId, target);
+}
+
+export function clearPreferredDropTarget(itemId?: ItemId): void {
+	if (itemId) preferredDropTargets.delete(itemId);
+	else preferredDropTargets.clear();
+}
+
+export function consumePreferredDropTarget(
+	itemId: ItemId,
+): DropTargetRef | undefined {
+	const target = preferredDropTargets.get(itemId);
+	if (target) preferredDropTargets.delete(itemId);
+	return target;
+}
+
 function empty(): LayoutSlot {
 	return { itemId: null, count: 0 };
 }
 
-function firstFree(areas: LayoutSlot[][]): LayoutSlot | null {
-	for (const list of areas) {
-		for (const slot of list) {
-			if (!slot.itemId) return slot;
+/**
+ * Places `count` of `itemId` into `nextGrid` / `nextHotbar`, preferring
+ * `target` first when provided (if empty or holding the same stackable item),
+ * then topping up partial stacks and filling empty slots. Returns the
+ * unplaced remainder.
+ */
+export function placeItemInAreas(
+	nextGrid: LayoutSlot[],
+	nextHotbar: LayoutSlot[],
+	itemId: ItemId,
+	count: number,
+	target?: DropTargetRef,
+): number {
+	if (count <= 0) return 0;
+	const max = ITEMS[itemId].maxStack;
+	let remaining = count;
+
+	if (target) {
+		const list = target.area === "grid" ? nextGrid : nextHotbar;
+		const slot = list[target.index];
+		if (slot) {
+			if (!slot.itemId) {
+				const take = Math.min(max, remaining);
+				list[target.index] = { itemId, count: take };
+				remaining -= take;
+			} else if (slot.itemId === itemId && max > 1 && slot.count < max) {
+				const take = Math.min(max - slot.count, remaining);
+				list[target.index] = { itemId, count: slot.count + take };
+				remaining -= take;
+			}
 		}
 	}
-	return null;
+
+	const areas: LayoutSlot[][] = [nextHotbar, nextGrid];
+	if (max > 1) {
+		for (const list of areas) {
+			for (let i = 0; i < list.length && remaining > 0; i += 1) {
+				const slot = list[i];
+				if (slot.itemId === itemId && slot.count < max) {
+					const take = Math.min(max - slot.count, remaining);
+					list[i] = { itemId, count: slot.count + take };
+					remaining -= take;
+				}
+			}
+		}
+	}
+
+	for (const list of areas) {
+		for (let i = 0; i < list.length && remaining > 0; i += 1) {
+			if (!list[i].itemId) {
+				const take = Math.min(max, remaining);
+				list[i] = { itemId, count: take };
+				remaining -= take;
+			}
+		}
+	}
+
+	return remaining;
 }
 
 /**
@@ -19,14 +97,16 @@ function firstFree(areas: LayoutSlot[][]): LayoutSlot | null {
  *
  * Unlike a clear-and-place sync, this keeps existing stack positions when the
  * total is unchanged, so split fence, prop, and produce stacks survive a
- * refresh. Extra items fill partial stacks before opening a new slot.
+ * refresh. Extra items fill partial stacks before opening a new slot. A total
+ * of zero clears every stack of the item, so an exhausted fence/gate supply
+ * leaves the hotbar instead of lingering as a zero-count phantom.
  */
 export function reconcileItemCount(
 	grid: LayoutSlot[],
 	hotbar: LayoutSlot[],
 	itemId: ItemId,
 	rawCount: number,
-	keepZero = false,
+	target?: DropTargetRef,
 ): { grid: LayoutSlot[]; hotbar: LayoutSlot[] } {
 	const nextGrid = grid.map((slot) => ({ ...slot }));
 	const nextHotbar = hotbar.map((slot) => ({ ...slot }));
@@ -34,72 +114,24 @@ export function reconcileItemCount(
 	const desired = Number.isFinite(rawCount)
 		? Math.max(0, Math.floor(rawCount))
 		: 0;
-	const max = ITEMS[itemId].maxStack;
 	const slots = areas.flat().filter((slot) => slot.itemId === itemId);
 	const current = slots.reduce((total, slot) => total + slot.count, 0);
 
-	if (desired === current) {
-		if (desired === 0 && keepZero && slots.length === 0) {
-			const free = firstFree(areas);
-			if (free) {
-				free.itemId = itemId;
-				free.count = 0;
+	if (desired === 0) {
+		for (const list of areas) {
+			for (let index = 0; index < list.length; index += 1) {
+				if (list[index].itemId === itemId) list[index] = empty();
 			}
 		}
 		return { grid: nextGrid, hotbar: nextHotbar };
 	}
 
-	if (desired === 0) {
-		if (!keepZero) {
-			for (const list of areas) {
-				for (let index = 0; index < list.length; index += 1) {
-					if (list[index].itemId === itemId) list[index] = empty();
-				}
-			}
-			return { grid: nextGrid, hotbar: nextHotbar };
-		}
-
-		let kept = false;
-		for (const list of areas) {
-			for (let index = 0; index < list.length; index += 1) {
-				if (list[index].itemId !== itemId) continue;
-				list[index] = kept ? empty() : { itemId, count: 0 };
-				kept = true;
-			}
-		}
-		if (!kept) {
-			const free = firstFree(areas);
-			if (free) {
-				free.itemId = itemId;
-				free.count = 0;
-			}
-		}
+	if (desired === current) {
 		return { grid: nextGrid, hotbar: nextHotbar };
 	}
 
 	if (desired > current) {
-		let add = desired - current;
-
-		if (max > 1) {
-			for (const list of areas) {
-				for (const slot of list) {
-					if (add <= 0) break;
-					if (slot.itemId !== itemId || slot.count >= max) continue;
-					const take = Math.min(max - slot.count, add);
-					slot.count += take;
-					add -= take;
-				}
-			}
-		}
-
-		for (const list of areas) {
-			for (let index = 0; index < list.length && add > 0; index += 1) {
-				if (list[index].itemId) continue;
-				const take = Math.min(max, add);
-				list[index] = { itemId, count: take };
-				add -= take;
-			}
-		}
+		placeItemInAreas(nextGrid, nextHotbar, itemId, desired - current, target);
 	} else {
 		let remove = current - desired;
 		for (const list of areas) {

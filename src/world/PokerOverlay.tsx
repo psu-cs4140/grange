@@ -1,104 +1,105 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Bank } from "./blackjackTypes";
+﻿import { useCallback, useEffect, useRef, useState } from "react";
+import type { PokerSnapshot } from "../../shared/casino";
 import { cardCode } from "./cardSlots";
 import { Deck } from "./Deck";
-import { economy } from "./EconomyManager";
 import { PlayingCard } from "./PlayingCard";
-import { type HandCategory, CATEGORY_LABEL } from "./pokerHand";
-import { PokerTable } from "./pokerGame";
-import type { PokerSnapshot } from "./pokerTypes";
+import { PokerSeat } from "./pokerSeat";
+import {
+	emitTableAction,
+	joinTable,
+	leaveTable,
+	subscribeTable,
+} from "./tableClient";
 import "./blackjack.css";
 import "./poker.css";
+
+const EMPTY_SLOTS = ["slot-0", "slot-1", "slot-2", "slot-3", "slot-4"];
 
 interface PokerOverlayProps {
 	onClose: () => void;
 }
 
-/** Stable keys for the community-card placeholders not yet dealt. */
-const EMPTY_SLOTS = ["slot-0", "slot-1", "slot-2", "slot-3", "slot-4"];
-
-function bestLabel(category: HandCategory | null): string {
-	return category ? CATEGORY_LABEL[category] : "—";
-}
-
 export function PokerOverlay({ onClose }: PokerOverlayProps) {
-	const bank = useMemo<Bank>(
-		() => ({
-			getBalance: () => economy.getBalance(),
-			withdraw: (amount) => economy.withdrawChips(amount),
-			deposit: (amount) => {
-				economy.depositChips(amount);
-			},
-		}),
-		[],
-	);
-	const [table] = useState(() => new PokerTable(bank));
-	const [snapshot, setSnapshot] = useState<PokerSnapshot>(() =>
-		table.snapshot(),
-	);
+	const [snapshot, setSnapshot] = useState<PokerSnapshot | null>(null);
 	const [raiseTo, setRaiseTo] = useState(0);
+	const [error, setError] = useState<string | null>(null);
 
 	const deckRef = useRef<HTMLDivElement>(null);
 	const seen = useRef<Set<string>>(new Set());
 
-	const codes = [
-		...snapshot.playerHole.map(cardCode),
-		...snapshot.dealerHole.map((card, i) =>
-			snapshot.dealerHidden ? `__dealer${i}__` : cardCode(card),
-		),
-		...snapshot.community.map(cardCode),
-	];
-	const isNew = (code: string) => !seen.current.has(code);
+	useEffect(() => {
+		joinTable("poker", (res) => {
+			if (!res.ok) setError(res.error ?? "Could not join the table");
+		});
+		const unsubscribe = subscribeTable((value) => {
+			if (value && value.game === "poker") setSnapshot(value);
+		});
+		return () => {
+			unsubscribe();
+			leaveTable();
+		};
+	}, []);
 
-	// Remember what is already on the felt so only fresh cards animate in.
+	const codes = snapshot
+		? [
+				...snapshot.community.map(cardCode),
+				...snapshot.seats.flatMap((seat) =>
+					(seat.hole ?? []).map(cardCode),
+				),
+			]
+		: [];
+	const isNew = (code: string) => !seen.current.has(code);
 	useEffect(() => {
 		seen.current = new Set(codes);
 	});
 
-	const run = useCallback(
-		(action: () => void) => {
-			action();
-			setSnapshot(table.snapshot());
-		},
-		[table],
-	);
-
-	// Walking away mid-hand settles it as a fold, so the pot is not silently
-	// abandoned with the player's committed chips still withdrawn.
-	const leave = useCallback(() => {
-		if (snapshot.phase === "playerTurn" || snapshot.phase === "dealerTurn") {
-			table.forfeit();
-		}
-		onClose();
-	}, [table, snapshot.phase, onClose]);
-
 	useEffect(() => {
-		if (snapshot.phase === "playerTurn") setRaiseTo(snapshot.minRaiseTo);
-	}, [snapshot.phase, snapshot.minRaiseTo]);
+		if (snapshot?.canCheck || snapshot?.canCall) setRaiseTo(snapshot.minRaiseTo);
+	}, [snapshot?.canCheck, snapshot?.canCall, snapshot?.minRaiseTo]);
 
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
-			if (event.key === "Escape") leave();
+			if (event.key === "Escape") onClose();
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
-	}, [leave]);
+	}, [onClose]);
+
+	const act = useCallback((action: string, extra?: Record<string, unknown>) => {
+		emitTableAction(action, extra, (res) =>
+			setError(res.ok ? null : (res.error ?? "Action failed")),
+		);
+	}, []);
 
 	const clampRaise = (value: number) =>
-		Math.min(
-			snapshot.maxRaiseTo,
-			Math.max(snapshot.minRaiseTo, Math.floor(value)),
-		);
+		Math.min(snapshot?.maxRaiseTo ?? 0, Math.max(snapshot?.minRaiseTo ?? 0, Math.floor(value)));
 
-	const canBet = snapshot.phase === "playerTurn";
+	if (!snapshot) {
+		return (
+			<div className="bj-overlay" data-testid="poker-overlay">
+				<div className="bj-panel poker-panel" role="dialog" aria-label="Poker table">
+					<header className="bj-header">
+						<h2 className="bj-title">Texas Hold'em</h2>
+						<button
+							type="button"
+							className="bj-close"
+							data-testid="poker-close"
+							onClick={onClose}
+						>
+							Leave
+						</button>
+					</header>
+					<p className="bj-message">{error ?? "Joining the tableâ€¦"}</p>
+				</div>
+			</div>
+		);
+	}
+
+	const betting = snapshot.canCheck || snapshot.canCall || snapshot.canRaise || snapshot.canFold;
 
 	return (
 		<div className="bj-overlay" data-testid="poker-overlay">
-			<div
-				className="bj-panel poker-panel"
-				role="dialog"
-				aria-label="Poker table"
-			>
+			<div className="bj-panel poker-panel" role="dialog" aria-label="Poker table">
 				<header className="bj-header">
 					<h2 className="bj-title">Texas Hold'em</h2>
 					<span className="pk-pot" data-testid="poker-pot">
@@ -112,44 +113,22 @@ export function PokerOverlay({ onClose }: PokerOverlayProps) {
 						type="button"
 						className="bj-close"
 						data-testid="poker-close"
-						onClick={leave}
+						onClick={onClose}
 					>
 						Leave
 					</button>
 				</header>
 
 				<div className="bj-scroll">
-					<section className="bj-seat" data-testid="poker-dealer">
-						<span className="bj-seat-name">
-							Dealer · ${snapshot.dealerStack.toLocaleString()}
-						</span>
-						<div className="bj-hand">
-							{/* Stable slot keys (d0/d1) keep the reveal a flip, not a re-deal. */}
-							{snapshot.dealerHole
-								.map((card, index) => ({ key: `d${index}`, card, index }))
-								.map((slot) => (
-									<PlayingCard
-										key={slot.key}
-										card={snapshot.dealerHidden ? undefined : slot.card}
-										faceDown={snapshot.dealerHidden}
-										deal={isNew(
-											snapshot.dealerHidden
-												? `__dealer${slot.index}__`
-												: cardCode(slot.card),
-										)}
-										dealDelay={slot.index * 90}
-										deckRef={deckRef}
-									/>
-								))}
-							{snapshot.dealerHole.length === 0 && (
-								<p className="bj-empty">No hand yet.</p>
-							)}
-						</div>
-						<span className="bj-total">
-							{snapshot.dealerHidden
-								? "Hole cards hidden"
-								: `Best: ${bestLabel(snapshot.dealerBest)}`}
-						</span>
+					<section className="bj-seats" data-testid="poker-seats">
+						{snapshot.seats.map((seat) => (
+							<PokerSeat
+								key={seat.name}
+								seat={seat}
+								isNew={isNew}
+								deckRef={deckRef}
+							/>
+						))}
 					</section>
 
 					<div className="poker-community" data-testid="poker-community">
@@ -166,69 +145,42 @@ export function PokerOverlay({ onClose }: PokerOverlayProps) {
 							<div className="poker-slot" key={key} aria-hidden="true" />
 						))}
 					</div>
-
-					<section
-						className={
-							snapshot.winner === "player"
-								? "bj-seat poker-player poker-player-win"
-								: "bj-seat poker-player"
-						}
-						data-testid="poker-player"
-					>
-						<span className="bj-seat-name">You</span>
-						<div className="bj-hand" data-testid="poker-player-hand">
-							{snapshot.playerHole.map((card, i) => (
-								<PlayingCard
-									key={cardCode(card)}
-									card={card}
-									deal={isNew(cardCode(card))}
-									dealDelay={i * 90}
-									deckRef={deckRef}
-								/>
-							))}
-						</div>
-						<span className="bj-total">
-							Best: {bestLabel(snapshot.playerBest)}
-							{snapshot.playerCommitted > 0
-								? ` · committed $${snapshot.playerCommitted}`
-								: ""}
-						</span>
-					</section>
 				</div>
 
 				<p className="bj-message" data-testid="poker-message">
-					{snapshot.message}
+					{error ?? snapshot.message}
 				</p>
 
-				{(snapshot.phase === "idle" || snapshot.phase === "settled") && (
+				{snapshot.canStart && (
 					<div className="bj-actions">
 						<button
 							type="button"
 							className="bj-action bj-primary"
 							data-testid="poker-deal"
-							onClick={() => run(() => table.startHand())}
+							onClick={() => act("start")}
 						>
-							{snapshot.phase === "settled" ? "Next hand" : "Deal"}
+							{snapshot.phase === "showdown" ? "Next hand" : "Deal"}
 						</button>
 						<button
 							type="button"
 							className="bj-action"
 							data-testid="poker-leave"
-							onClick={leave}
+							onClick={onClose}
 						>
 							Leave table
 						</button>
 					</div>
 				)}
 
-				{canBet && (
+				{betting && (
 					<>
 						<div className="bj-actions">
 							<button
 								type="button"
 								className="bj-action"
 								data-testid="poker-fold"
-								onClick={() => run(() => table.fold())}
+								disabled={!snapshot.canFold}
+								onClick={() => act("fold")}
 							>
 								Fold
 							</button>
@@ -237,7 +189,7 @@ export function PokerOverlay({ onClose }: PokerOverlayProps) {
 									type="button"
 									className="bj-action bj-primary"
 									data-testid="poker-check"
-									onClick={() => run(() => table.check())}
+									onClick={() => act("check")}
 								>
 									Check
 								</button>
@@ -246,7 +198,8 @@ export function PokerOverlay({ onClose }: PokerOverlayProps) {
 									type="button"
 									className="bj-action bj-primary"
 									data-testid="poker-call"
-									onClick={() => run(() => table.call())}
+									disabled={!snapshot.canCall}
+									onClick={() => act("call")}
 								>
 									Call ${snapshot.callAmount}
 								</button>
@@ -266,19 +219,15 @@ export function PokerOverlay({ onClose }: PokerOverlayProps) {
 										type="button"
 										className="bj-chip"
 										onClick={() =>
-											setRaiseTo(
-												clampRaise(snapshot.currentBet + snapshot.pot * 0.5),
-											)
+											setRaiseTo(clampRaise(snapshot.currentBet + snapshot.pot * 0.5))
 										}
 									>
-										½ Pot
+										Â½ Pot
 									</button>
 									<button
 										type="button"
 										className="bj-chip"
-										onClick={() =>
-											setRaiseTo(clampRaise(snapshot.currentBet + snapshot.pot))
-										}
+										onClick={() => setRaiseTo(clampRaise(snapshot.currentBet + snapshot.pot))}
 									>
 										Pot
 									</button>
@@ -306,9 +255,9 @@ export function PokerOverlay({ onClose }: PokerOverlayProps) {
 									type="button"
 									className="bj-action bj-primary"
 									data-testid="poker-raise"
-									onClick={() => run(() => table.raiseTo(raiseTo))}
+									onClick={() => act("raise", { to: clampRaise(raiseTo) })}
 								>
-									Raise to ${raiseTo}
+									Raise to ${clampRaise(raiseTo)}
 								</button>
 							</div>
 						)}

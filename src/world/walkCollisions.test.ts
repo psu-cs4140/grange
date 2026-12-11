@@ -26,6 +26,7 @@ import {
 	setFarmPropObstacles,
 } from "./sceneObstacles";
 import { moveAroundObstacles, type WalkObstacle } from "./walkCollisions";
+import { MAX_INTERACTION_DISTANCE } from "./interaction";
 
 const wall: WalkObstacle = { left: 100, right: 200, top: 100, bottom: 200 };
 
@@ -76,19 +77,48 @@ describe("walking collisions", () => {
 	});
 
 	it("updates walking collision when the well is carried and placed elsewhere", () => {
-		const atWell = (box: WalkObstacle) => box.left <= 200 && box.right >= 200 &&
-			box.top <= 370 && box.bottom >= 370;
+		const atWell = (box: WalkObstacle) =>
+			box.left <= 200 &&
+			box.right >= 200 &&
+			box.top <= 370 &&
+			box.bottom >= 370;
 		expect(farmWalkObstacles.some(atWell)).toBe(true);
 		try {
-			setFarmPropObstacles(placedFarmProps([
-				{ index: 2, asset: "well", x: 0, y: 0, carried: true },
-			]));
+			setFarmPropObstacles(
+				placedFarmProps([
+					{ index: 2, asset: "well", x: 0, y: 0, carried: true },
+				]),
+			);
 			expect(farmWalkObstacles.some(atWell)).toBe(false);
-			setFarmPropObstacles(placedFarmProps([
-				{ index: 2, asset: "well", x: 480, y: 416, carried: false },
-			]));
-			expect(farmWalkObstacles.some((box) => box.left <= 480 && box.right >= 480 &&
-				box.top <= 390 && box.bottom >= 390)).toBe(true);
+			setFarmPropObstacles(
+				placedFarmProps([
+					{ index: 2, asset: "well", x: 480, y: 416, carried: false },
+				]),
+			);
+			expect(
+				farmWalkObstacles.some(
+					(box) =>
+						box.left <= 480 &&
+						box.right >= 480 &&
+						box.top <= 390 &&
+						box.bottom >= 390,
+				),
+			).toBe(true);
+		} finally {
+			setFarmPropObstacles(props);
+		}
+	});
+
+	it("removes train collision when the player has not obtained the train", () => {
+		const atTrain = (box: WalkObstacle) =>
+			box.left <= 960 &&
+			box.right >= 960 &&
+			box.bottom >= 625 &&
+			box.top <= 625;
+		expect(farmWalkObstacles.some(atTrain)).toBe(true);
+		try {
+			setFarmPropObstacles(placedFarmProps([], false));
+			expect(farmWalkObstacles.some(atTrain)).toBe(false);
 		} finally {
 			setFarmPropObstacles(props);
 		}
@@ -133,7 +163,7 @@ describe("walking collisions", () => {
 			),
 		).toBe(false);
 		for (const table of [CASINO_BLACKJACK_TABLE, CASINO_ROULETTE_TABLE]) {
-			const approach = { x: table.x, y: table.y - 90 - 12 };
+			const approach = { x: table.x, y: table.y - 70 - 12 };
 			expect(
 				casinoWalkObstacles.some((box) =>
 					overlaps(approach.x, approach.y, box),
@@ -141,7 +171,7 @@ describe("walking collisions", () => {
 			).toBe(false);
 			expect(
 				Math.hypot(approach.x - table.x, approach.y - table.y),
-			).toBeLessThan(115);
+			).toBeLessThan(MAX_INTERACTION_DISTANCE);
 		}
 	});
 

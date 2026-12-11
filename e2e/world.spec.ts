@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
+import { MAP_HEIGHT, MAP_WIDTH } from "../src/world/mapData";
 import {
 	BASE,
 	expectArea,
@@ -6,6 +7,7 @@ import {
 	registerFast,
 	rideTrain,
 	uniqueName,
+	unlockTrain,
 	useDoor,
 	waitForTrainStop,
 	waitForWorld,
@@ -14,6 +16,20 @@ import {
 	walkUntilPrompt,
 	worldUrl,
 } from "./helpers";
+
+/**
+ * Press Space until the server-owned state shows the action. A single keypress
+ * can be lost on a heavily loaded runner or when the scene loses focus.
+ */
+async function pressSpaceUntil(
+	page: Page,
+	check: () => Promise<void>,
+): Promise<void> {
+	await expect(async () => {
+		await page.keyboard.press("Space");
+		await check();
+	}).toPass({ timeout: 20_000, intervals: [250] });
+}
 
 test("every world area loads without asset or page errors", async ({
 	page,
@@ -60,6 +76,31 @@ test("every world area loads without asset or page errors", async ({
 	expect(failedAssets).toEqual([]);
 });
 
+test("the canvas fills a widescreen browser with no letterboxing", async ({
+	page,
+}) => {
+	// The farm map is 3:2; a 16:10 window reveals scenic side land instead of
+	// shrinking the canvas back to 3:2 with page-colored bars.
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await registerFast(page, uniqueName("Wide"));
+	const canvas = page.locator("canvas.farm-map-canvas");
+	const box = await canvas.boundingBox();
+	expect(box).not.toBeNull();
+	if (!box) throw new Error("the world canvas is not laid out");
+	expect(Math.round(box.width)).toBe(1440);
+	expect(Math.round(box.height)).toBe(900);
+
+	const view = await canvas.evaluate((el) => {
+		const data = (el as HTMLCanvasElement).dataset;
+		return {
+			width: Number(data.viewWidth),
+			height: Number(data.viewHeight),
+		};
+	});
+	expect(view.width).toBeGreaterThan(MAP_WIDTH);
+	expect(view.height).toBeCloseTo(MAP_HEIGHT);
+});
+
 test("the market stalls open their buy and sell views", async ({ page }) => {
 	await registerFast(page, uniqueName("Trader"), { area: "marketplace" });
 	const prompt = page.getByTestId("travel-prompt");
@@ -80,7 +121,7 @@ test("the market stalls open their buy and sell views", async ({ page }) => {
 		"Tomato Seeds",
 	);
 	await expect(page.getByTestId("market-price-tomato-seed")).toContainText(
-		"8 GC",
+		"12 GC",
 	);
 	await expect(page.getByTestId("market-inventory-grid")).toBeVisible();
 	// The numeric hotbar stays docked while the shop is open.
@@ -91,7 +132,7 @@ test("the market stalls open their buy and sell views", async ({ page }) => {
 	await expect(page.getByTestId("farm-balance")).toContainText("100");
 
 	await page.getByTestId("market-buy-tomato-seed").click();
-	await expect(page.getByTestId("farm-balance")).toContainText("92");
+	await expect(page.getByTestId("farm-balance")).toContainText("88");
 	// Seeds land in the tomato seed stack in the hotbar.
 	await expect(page.getByTestId("slot-hotbar-1")).toHaveAttribute(
 		"data-count",
@@ -122,7 +163,6 @@ test("the market stalls open their buy and sell views", async ({ page }) => {
 	await expect(page.getByTestId("market-subtab-fish")).toBeVisible();
 	await expect(page.getByTestId("market-subtab-rods")).toBeVisible();
 	await expect(page.getByTestId("market-subtab-tools")).toBeVisible();
-	await expect(page.getByTestId("market-subtab-train")).toBeVisible();
 	await expect(page.getByTestId("market-item-tomato")).toContainText("TOMATO");
 	await expect(page.getByTestId("market-item-midas_wheat")).toContainText(
 		"MIDAS WHEAT",
@@ -134,7 +174,7 @@ test("the market stalls open their buy and sell views", async ({ page }) => {
 	await expect(page.getByTestId("market-sell-tomato")).toBeDisabled();
 	await expect(page.getByTestId("market-sellall-tomato")).toBeDisabled();
 
-	// Secondary tabs keep the fish/rods/tools/train stock for now.
+	// Secondary tabs keep the fish/rods/tools stock for now.
 	await page.getByTestId("market-subtab-fish").click();
 	await expect(page.locator(".market-generic-grid")).toBeVisible();
 	await page.getByTestId("market-subtab-tools").click();
@@ -162,6 +202,7 @@ test("the farm map is closed to visitors without a session", async ({
 
 test("selling a harvested tomato credits the wallet", async ({ page }) => {
 	await registerFast(page, uniqueName("Trader"));
+	await unlockTrain(page);
 	await expect(page).toHaveURL(/\/world$/);
 	await expect(page.getByTestId("farm-hud")).toBeVisible();
 
@@ -170,23 +211,34 @@ test("selling a harvested tomato credits the wallet", async ({ page }) => {
 	const tile = page.getByTestId("farm-tile");
 	await hoverFarmTile(page, 9, 9);
 	await page.keyboard.press("1");
-	await page.keyboard.press("Space");
-	await expect(tiles).toHaveText("1 tiles");
-	await expect(tile).toContainText("(9, 9): tilled");
+	await pressSpaceUntil(page, async () => {
+		await expect(tiles).toHaveText("1 tiles", { timeout: 800 });
+		await expect(tile).toContainText("(9, 9): tilled", { timeout: 800 });
+	});
 	await page.keyboard.press("2");
-	await page.keyboard.press("Space");
-	await expect(tile).toContainText("(9, 9): planted");
+	await pressSpaceUntil(page, async () => {
+		await expect(tile).toContainText("(9, 9): planted", { timeout: 800 });
+	});
 	await page.keyboard.press("3");
-	await page.keyboard.press("Space");
-	// The e2e clock can ripen the tile before this assertion runs; `ready`
-	// also proves the watering landed.
-	await expect(tile).toContainText(/\(9, 9\): (?:watered|ready)/);
+	await pressSpaceUntil(page, async () => {
+		await expect(tile).toContainText(/\(9, 9\): (?:watered|ready)/, {
+			timeout: 800,
+		});
+	});
 
 	// The e2e growth window is short (GRANGE_GROW_MS), then harvest one tomato.
-	await expect(tile).toContainText("(9, 9): ready", { timeout: 20_000 });
+	// Re-hover while waiting: the HUD readout can otherwise stay on a stale
+	// state when the pointer has not moved since the tile was watered.
+	await expect(async () => {
+		await hoverFarmTile(page, 9, 9);
+		await expect(tile).toContainText("(9, 9): ready", { timeout: 1_500 });
+	}).toPass({ timeout: 30_000 });
 	await page.keyboard.press("4");
-	await page.keyboard.press("Space");
-	await expect(page.getByTestId("farm-tomatoes")).toContainText("1");
+	await pressSpaceUntil(page, async () => {
+		await expect(page.getByTestId("farm-tomatoes")).toContainText("1", {
+			timeout: 800,
+		});
+	});
 	// The harvest lands in the first free hotbar slot after the tools.
 	await expect(page.locator('[data-item="tomato"]')).toHaveAttribute(
 		"data-count",
@@ -214,7 +266,7 @@ test("selling a harvested tomato credits the wallet", async ({ page }) => {
 	await expect(page.getByTestId("market-stock-tomato")).toContainText(
 		"STOCK: 0",
 	);
-	await expect(page.getByTestId("farm-balance")).toContainText("105");
+	await expect(page.getByTestId("farm-balance")).toContainText("115");
 	await expect(page.getByTestId("market-sell-tomato")).toBeDisabled();
 	await expect(page.getByTestId("market-sellall-tomato")).toBeDisabled();
 	// Selling also clears it from the local inventory, so it can't linger.
@@ -235,4 +287,18 @@ test("balance belongs to the account across a reload", async ({ page }) => {
 	// A reload re-reads the stored balance from the account.
 	await page.reload();
 	await expect(page.getByTestId("farm-balance")).toContainText("60");
+});
+
+test("shows the world clock on the farm and in the marketplace", async ({
+	page,
+}) => {
+	await registerFast(page, uniqueName("Clock"));
+	const clock = page.getByTestId("world-clock");
+	await expect(clock).toBeVisible();
+	await expect(page.getByTestId("world-clock-phase")).toHaveText(/Day|Night/);
+	await expect(page.getByTestId("world-clock-time")).toHaveText(/\d{2}:\d{2}/);
+
+	await page.goto(worldUrl("marketplace"));
+	await waitForWorld(page);
+	await expect(clock).toBeVisible();
 });

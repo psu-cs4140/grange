@@ -3,8 +3,6 @@ defmodule Grange.Application do
 
   use Application
 
-  require Logger
-
   @impl true
   def start(_type, _args) do
     # The Migrator runs the boot migrations before the ticker and Endpoint start,
@@ -17,14 +15,19 @@ defmodule Grange.Application do
         Grange.Migrator
       ] ++
         ticker_children() ++
+        clock_children() ++
+        casino_children() ++
+        mailer_children() ++
         [GrangeWeb.Endpoint]
 
     opts = [strategy: :one_for_one, name: Grange.Supervisor]
 
     # `Grange.Migrator` has already applied the migrations by the time the
-    # supervisor returns, so the Repo is ready for the admin bootstrap.
+    # supervisor returns, so the Repo is ready for the admin bootstrap. The
+    # bootstrap is opt-in, development-only, and never falls back to default
+    # credentials; a missing credential logs a warning instead of failing boot.
     with {:ok, supervisor} <- Supervisor.start_link(children, opts) do
-      ensure_admin()
+      Grange.AdminBootstrap.ensure()
       {:ok, supervisor}
     end
   end
@@ -34,12 +37,29 @@ defmodule Grange.Application do
     if Application.get_env(:grange, :start_ticker, true), do: [Grange.FarmTicker], else: []
   end
 
-  # The default admin is baseline data, not something an operator should have
-  # to remember to create before the game is usable.
-  defp ensure_admin do
-    case Grange.Accounts.ensure_admin() do
-      {:ok, _admin} -> :ok
-      {:error, reason} -> Logger.warning("could not ensure the default admin: #{reason}")
-    end
+  # The clock always runs so snapshots are available; only its broadcasts are
+  # disabled in tests (see `start_world_clock` in config/test.exs).
+  defp clock_children do
+    [Grange.WorldClock, Grange.FarmPresence, Grange.SleepVotes]
+  end
+
+  # The two shared casino tables. They are global, in-memory game state like hub
+  # presence; money is settled against user balances by the table processes.
+  defp casino_children do
+    [
+      Supervisor.child_spec({Grange.Casino.Table, name: "blackjack", game: :blackjack},
+        id: :casino_blackjack
+      ),
+      Supervisor.child_spec({Grange.Casino.Table, name: "poker", game: :poker},
+        id: :casino_poker
+      )
+    ]
+  end
+
+  # The console mailer captures messages in an Agent so the dev mailbox
+  # endpoint (and e2e tests) can read verification/reset links back out. It is
+  # only started when it is the configured adapter.
+  defp mailer_children do
+    if Grange.Mailer.impl() == Grange.Mailer.Console, do: [Grange.Mailer.Console], else: []
   end
 end

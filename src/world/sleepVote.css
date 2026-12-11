@@ -1,0 +1,59 @@
+.sleep-vote-toast {
+	position: absolute;
+	top: 1.25rem;
+	left: 50%;
+	transform: translateX(-50%);
+	z-index: 60;
+	min-width: 20rem;
+	padding: 0.75rem 1rem;
+	border: 4px solid #2b1709;
+	border-radius: 0.25rem;
+	background: #6e472b;
+	box-shadow:
+		inset 0 0 0 3px #9c683e,
+		inset 0 0 0 6px #4d2f18,
+		0 8px 0 rgba(0, 0, 0, 0.4);
+	color: #fff6e5;
+	font-size: 0.88rem;
+	font-weight: 700;
+	text-align: center;
+	image-rendering: pixelated;
+}
+
+.sleep-vote-actions {
+	display: flex;
+	gap: 0.55rem;
+	justify-content: center;
+	margin-top: 0.55rem;
+}
+
+.sleep-vote-actions button {
+	padding: 0.35rem 0.85rem;
+	border: 3px solid #233311;
+	border-radius: 0.2rem;
+	background: #6b8e3d;
+	box-shadow:
+		inset 0 2px 0 #8fb55b,
+		0 2px 0 #1a260c;
+	color: #ffffff;
+	font-family: var(--font-display);
+	font-size: 0.8rem;
+	font-weight: 700;
+	text-transform: uppercase;
+	text-shadow: 1px 1px 0 #233311;
+	cursor: pointer;
+}
+
+.sleep-vote-actions button:last-child {
+	border-color: #380e0a;
+	background: #8c2d24;
+	box-shadow:
+		inset 0 2px 0 #b8463b,
+		0 2px 0 #380e0a;
+	color: #fff6e5;
+	text-shadow: 1px 1px 0 #380e0a;
+}
+
+.sleep-vote-result {
+	border-color: #233311;
+}

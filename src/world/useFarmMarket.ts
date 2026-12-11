@@ -1,14 +1,19 @@
 import { useState } from "react";
+import { isTrainUpgradeId, type TrainUpgradeId } from "../../shared/train";
 import { countItem, useInventoryStore } from "../inventory/inventoryStore";
 import type { ItemId } from "../inventory/items";
-import { emitAddItem, emitRemoveItem, emitSellProduce } from "../socket";
+import { MATERIAL_ITEMS } from "../inventory/materialItems";
+import { emitAddItem, emitRemoveItem } from "../socket";
 import { useGameStore } from "../store";
+import { emitSellProduce } from "./barnSocket";
 import { economy } from "./EconomyManager";
 import { type FishId, isFishId, isRodId, RODS } from "./fishingData";
 import { useFishingStore } from "./fishingStore";
 import type { MarketItemControl } from "./MarketWindow";
 import { MARKET_ITEMS, type MarketId, type MarketItemId } from "./marketData";
 import { seedPurchaseCap } from "./seedPurchase";
+import { orderSeeds } from "./seedShop";
+import { trainUpgradeControl } from "./trainDepotControls";
 import { useEconomyBalance } from "./useEconomy";
 
 /** Market seed id -> the inventory item it grants. */
@@ -21,6 +26,8 @@ const SEED_ITEMS: Record<string, ItemId> = {
 /** Hardware tools are one-off purchases; the rest restock the farm's supply. */
 const HARDWARE_TOOLS: ItemId[] = ["hoe", "watering-can", "scythe", "shovel"];
 const HARDWARE_STOCK: ItemId[] = ["fence", "gate", "sprinkler"];
+const HARDWARE_MATERIALS: ItemId[] = [...MATERIAL_ITEMS];
+const isMaterial = (id: ItemId): boolean => HARDWARE_MATERIALS.includes(id);
 
 /**
  * Market overlay state and controls for a farm visit. Seeds and produce follow
@@ -55,31 +62,14 @@ export function useFarmMarket(target: string | undefined, isOwner: boolean) {
 		const item = MARKET_ITEMS[id];
 		const count = Math.floor(quantity);
 		if (!SEED_ITEMS[id] || count < 1) return;
-		try {
-			const res = await fetch("/api/inventory/buy", {
-				method: "POST",
-				credentials: "same-origin",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ item: id, quantity: count }),
-			});
-			const data = (await res.json()) as {
-				ok: boolean;
-				error?: string;
-				balance?: number;
-				seeds?: Record<string, number>;
-			};
-			if (!res.ok || !data.ok) {
-				setMarketMessage(data.error ?? "Purchase failed.");
-				return;
-			}
-			if (typeof data.balance === "number") economy.setBalance(data.balance);
-			if (data.seeds) useInventoryStore.getState().hydrateSeeds(data.seeds);
-			setMarketMessage(
-				`Bought ${count} ${item.name} for $${item.price * count}.`,
-			);
-		} catch {
-			setMarketMessage("Could not reach the market.");
+		const result = await orderSeeds(id, count);
+		if (!result.ok) {
+			setMarketMessage(result.error ?? "Purchase failed.");
+			return;
 		}
+		setMarketMessage(
+			`Bought ${count} ${item.name} for $${item.price * count}.`,
+		);
 	}
 
 	async function buyTool(id: ItemId, quantity: number) {
@@ -95,7 +85,8 @@ export function useFarmMarket(target: string | undefined, isOwner: boolean) {
 	}
 
 	async function buyHardware(id: ItemId, quantity: number) {
-		if (!isOwner || quantity < 1) return;
+		// Materials are account-level, so they can be bought while visiting.
+		if ((!isOwner && !isMaterial(id)) || quantity < 1) return;
 		const item = MARKET_ITEMS[id as MarketItemId];
 		try {
 			const res = await fetch("/api/hardware/buy", {
@@ -118,7 +109,7 @@ export function useFarmMarket(target: string | undefined, isOwner: boolean) {
 			if (data.count !== undefined) {
 				useInventoryStore.getState().setItemCount(id, data.count);
 				const state = useGameStore.getState();
-				if (state.activeFarm) {
+				if (!isMaterial(id) && state.activeFarm) {
 					const field =
 						id === "fence"
 							? "fence_count"
@@ -136,6 +127,32 @@ export function useFarmMarket(target: string | undefined, isOwner: boolean) {
 		}
 	}
 
+	async function buyTrain(id: TrainUpgradeId) {
+		if (!isOwner) return;
+		const item = MARKET_ITEMS[id];
+		try {
+			const res = await fetch("/api/train/buy", {
+				method: "POST",
+				credentials: "same-origin",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ item: id }),
+			});
+			const data = (await res.json()) as {
+				ok: boolean;
+				error?: string;
+				balance?: number;
+			};
+			if (!res.ok || !data.ok || data.balance === undefined) {
+				setMarketMessage(data.error ?? "Purchase failed.");
+				return;
+			}
+			economy.setBalance(data.balance);
+			setMarketMessage(`Bought the ${item.name}.`);
+		} catch {
+			setMarketMessage("Could not reach the train depot.");
+		}
+	}
+
 	function sellProduce(id: MarketItemId, quantity: number) {
 		if (!target || quantity < 1) return;
 		const item = MARKET_ITEMS[id];
@@ -144,7 +161,8 @@ export function useFarmMarket(target: string | undefined, isOwner: boolean) {
 				setMarketMessage(res.error ?? "Sale failed.");
 				return;
 			}
-			economy.sell(item.price * quantity);
+			if (typeof res.balance === "number") economy.setBalance(res.balance);
+			else economy.sell(item.price * quantity);
 			setMarketMessage(
 				`Sold ${quantity} ${item.name} for $${item.price * quantity}.`,
 			);
@@ -238,7 +256,27 @@ export function useFarmMarket(target: string | undefined, isOwner: boolean) {
 							owned,
 							disabled: !isOwner || balance < item.price,
 							actionLabel: "Buy",
-							onAction: (quantity: number) => void buyHardware(itemId, quantity),
+							onAction: (quantity: number) =>
+								void buyHardware(itemId, quantity),
+						},
+					];
+				}
+				if (isTrainUpgradeId(item.id)) {
+					const id = item.id;
+					const control = trainUpgradeControl(id, farm?.train, isOwner, balance);
+					return [item.id, { ...control, onAction: () => void buyTrain(id) }];
+				}
+				if (HARDWARE_MATERIALS.includes(item.id as ItemId)) {
+					const itemId = item.id as ItemId;
+					return [
+						item.id,
+						{
+							owned: countItem(inventory, itemId),
+							disabled: balance < item.price,
+							actionLabel: "Buy",
+							maxQuantity: 100,
+							onAction: (quantity: number) =>
+								void buyHardware(itemId, quantity),
 						},
 					];
 				}
@@ -256,7 +294,7 @@ export function useFarmMarket(target: string | undefined, isOwner: boolean) {
 					},
 				];
 			}
-			const owned = farm?.barn?.[item.id] ?? 0;
+			const owned = (farm?.barn?.[item.id] ?? 0) + (farm?.livestock_goods?.[item.id] ?? 0);
 			return [
 				item.id,
 				{

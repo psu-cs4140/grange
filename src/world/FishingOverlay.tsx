@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { usePlayerEffects } from "../effects/playerEffects";
 import { countItem, useInventoryStore } from "../inventory/inventoryStore";
 import { emitAddItem } from "../socket";
 import { useGameStore } from "../store";
@@ -61,6 +62,7 @@ export function FishingOverlay({ onClose }: FishingOverlayProps) {
 	const hotbar = useInventoryStore((s) => s.hotbar);
 	const addItem = useInventoryStore((s) => s.addItem);
 	const balance = useEconomyBalance();
+	const potionLuck = usePlayerEffects((s) => s.luck);
 
 	const [phase, setPhase] = useState<Phase>("idle");
 	const [progress, setProgress] = useState<ComboProgress>(() =>
@@ -68,7 +70,9 @@ export function FishingOverlay({ onClose }: FishingOverlayProps) {
 	);
 	const [timeLeftMs, setTimeLeftMs] = useState(ROUND_MS);
 	const [feedback, setFeedback] = useState<"hit" | "miss" | null>(null);
-	const [message, setMessage] = useState("Cast your line, then match the arrows.");
+	const [message, setMessage] = useState(
+		"Cast your line, then match the arrows.",
+	);
 	const [caught, setCaught] = useState<FishDef | null>(null);
 
 	const timeouts = useRef<number[]>([]);
@@ -82,9 +86,7 @@ export function FishingOverlay({ onClose }: FishingOverlayProps) {
 		() => ROD_ORDER.filter((id) => countItem({ grid, hotbar }, id) > 0),
 		[grid, hotbar],
 	);
-	const equippedRod = ownedRods.includes(equippedId)
-		? equippedId
-		: STARTER_ROD;
+	const equippedRod = ownedRods.includes(equippedId) ? equippedId : STARTER_ROD;
 
 	// Hand the player their best rod when the pond opens. Rods bought at the
 	// market are restored from the server as inventory items, so without this a
@@ -104,7 +106,7 @@ export function FishingOverlay({ onClose }: FishingOverlayProps) {
 	const rod = RODS[equippedRod];
 	const combos = progress.combos;
 	const comboBonus = comboLuck(combos, luck);
-	const totalLuck = luck + comboBonus;
+	const totalLuck = luck + comboBonus + potionLuck;
 
 	const clearTimers = useCallback(() => {
 		for (const id of timeouts.current) window.clearTimeout(id);
@@ -135,7 +137,7 @@ export function FishingOverlay({ onClose }: FishingOverlayProps) {
 		const rodId = rodRef.current;
 		const base = rodLuck(rodId);
 		const banked = progressRef.current.combos;
-		const total = base + comboLuck(banked, base);
+		const total = base + comboLuck(banked, base) + potionLuck;
 		const landed = rollCatch(total);
 		const rival = pickRival(
 			username,
@@ -152,7 +154,7 @@ export function FishingOverlay({ onClose }: FishingOverlayProps) {
 				? `${result.message} Your inventory is full, so it slipped back into the pond. (${stats})`
 				: `${result.message} (${stats})`,
 		);
-	}, [addItem, bank, clearTimers, players, username]);
+	}, [addItem, bank, clearTimers, players, potionLuck, username]);
 
 	const cast = useCallback(() => {
 		clearTimers();
@@ -180,9 +182,7 @@ export function FishingOverlay({ onClose }: FishingOverlayProps) {
 				const gain = comboLuckGain(rodLuck(rodRef.current));
 				setMessage(`Combo! +${gain.toFixed(2)} luck.`);
 			}
-			timeouts.current.push(
-				window.setTimeout(() => setFeedback(null), 220),
-			);
+			timeouts.current.push(window.setTimeout(() => setFeedback(null), 220));
 		},
 		[commitProgress],
 	);
@@ -262,7 +262,10 @@ export function FishingOverlay({ onClose }: FishingOverlayProps) {
 				{phase === "round" && (
 					<>
 						<div className="fish-timer" data-testid="fishing-timer">
-							<div className="fish-timer-fill" style={{ width: `${timePct}%` }} />
+							<div
+								className="fish-timer-fill"
+								style={{ width: `${timePct}%` }}
+							/>
 						</div>
 						<div
 							className={
@@ -297,6 +300,7 @@ export function FishingOverlay({ onClose }: FishingOverlayProps) {
 				<div className="fish-stats" data-testid="fishing-stats">
 					<span>Combos: {combos}</span>
 					<span>Combo luck: +{comboBonus.toFixed(2)}</span>
+					<span>Potion luck: +{potionLuck.toFixed(2)}</span>
 					<span>Total luck: {totalLuck.toFixed(2)}</span>
 				</div>
 
