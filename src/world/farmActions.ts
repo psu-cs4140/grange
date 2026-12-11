@@ -37,7 +37,8 @@ const TOOL_KIND: Record<FarmToolId, ActionPlan["kind"]> = {
  * Decides the action a tool click performs on a tile. The scythe always swings
  * at a planted tile and lets the server enforce readiness, so a client whose
  * tile state lags the ticker can't miss a harvest. With any other tool, a
- * mature crop is harvested by hand; a scythe-only crop shows a shake prompt.
+ * mature crop shows a shake prompt (`harvestTool` is the registry's authority);
+ * every current crop is scythe-only, so only the scythe picks crops up.
  */
 export function resolveAction(
 	tool: FarmToolId,

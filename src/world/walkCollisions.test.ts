@@ -4,6 +4,8 @@ import {
 	CASINO_PLAYER_SPAWN,
 	CASINO_ROULETTE_TABLE,
 } from "./casinoData";
+import { placedFarmProps } from "./farmPropData";
+import { MAX_INTERACTION_DISTANCE } from "./interaction";
 import {
 	FARM_PLAYER_SPAWN,
 	FARM_TRAIN_ARRIVAL_SPAWN,
@@ -11,7 +13,6 @@ import {
 	isNearFarmTrain,
 	props,
 } from "./mapData";
-import { placedFarmProps } from "./farmPropData";
 import {
 	MARKETPLACE_CASINO_ENTRANCE,
 	MARKETPLACE_PLAYER_SPAWN,
@@ -26,7 +27,6 @@ import {
 	setFarmPropObstacles,
 } from "./sceneObstacles";
 import { moveAroundObstacles, type WalkObstacle } from "./walkCollisions";
-import { MAX_INTERACTION_DISTANCE } from "./interaction";
 
 const wall: WalkObstacle = { left: 100, right: 200, top: 100, bottom: 200 };
 
@@ -86,13 +86,29 @@ describe("walking collisions", () => {
 		try {
 			setFarmPropObstacles(
 				placedFarmProps([
-					{ index: 2, asset: "well", x: 0, y: 0, carried: true },
+					{
+						index: 2,
+						asset: "well",
+						x: 0,
+						y: 0,
+						carried: true,
+						stored: false,
+						sold: false,
+					},
 				]),
 			);
 			expect(farmWalkObstacles.some(atWell)).toBe(false);
 			setFarmPropObstacles(
 				placedFarmProps([
-					{ index: 2, asset: "well", x: 480, y: 416, carried: false },
+					{
+						index: 2,
+						asset: "well",
+						x: 480,
+						y: 416,
+						carried: false,
+						stored: false,
+						sold: false,
+					},
 				]),
 			);
 			expect(

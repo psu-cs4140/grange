@@ -8,11 +8,13 @@ defmodule Grange.BarnLedger do
   back. Without that transfer the client's mirrors would re-add a stored stack to
   the inventory, and the server could spend a stack while it sat in storage.
 
-  Placed buildings and decor are refused: their `farm_props` row records where
-  they stand, so they cannot leave the farm without losing that spot.
+  Placed core buildings are refused: their `farm_props` row records where they
+  stand, so they cannot leave the farm without losing that spot. Decorations
+  are movable and tradable, so they move between the owner's carried props and
+  their stored `farm_props` rows instead.
   """
 
-  alias Grange.{Barn, FarmRecord, Inventory, PlayerItems, Repo}
+  alias Grange.{Barn, FarmProps, FarmRecord, Inventory, PlayerItems, Repo}
 
   # Account ledgers bought at the market and spent by farming, building, and
   # the realtor.
@@ -32,8 +34,13 @@ defmodule Grange.BarnLedger do
   @animal_items ~w(cow hen sheep pig)
   @supply_items %{"fence" => :fence_count, "gate" => :gate_count, "sprinkler" => :sprinkler_count}
 
-  @prop_items ~w(farmhouse barn well bench sign barrel crate oak-tree pine-tree
-                 apple-tree daisies marigolds blue-flowers brewery)
+  # Movable decorations live as `farm_props` rows: a deposit flips a carried row
+  # to stored, a withdrawal flips it back.
+  @decor_items ~w(well bench sign barrel crate oak-tree pine-tree apple-tree
+                  daisies marigolds blue-flowers)
+
+  # Core buildings keep their place on the map and cannot be stored.
+  @prop_items ~w(farmhouse barn brewery)
 
   @doc "Whether a barn deposit may hold `item`."
   @spec storable?(String.t()) :: boolean()
@@ -52,6 +59,8 @@ defmodule Grange.BarnLedger do
   def take(owner, item, count) when is_map_key(@supply_items, item),
     do: change_supply(owner, item, -count)
 
+  def take(owner, item, count) when item in @decor_items, do: FarmProps.store(owner, item, count)
+
   # Tools have no server ledger; their slot in the saved layout is the record.
   def take(_owner, _item, _count), do: :ok
 
@@ -67,6 +76,8 @@ defmodule Grange.BarnLedger do
 
   def give(owner, item, count) when is_map_key(@supply_items, item),
     do: change_supply(owner, item, count)
+
+  def give(owner, item, count) when item in @decor_items, do: FarmProps.unstow(owner, item, count)
 
   def give(_owner, _item, _count), do: :ok
 

@@ -9,5 +9,7 @@ defmodule Grange.FarmProp do
     field(:x, :integer)
     field(:y, :integer)
     field(:carried, :boolean, default: false)
+    field(:stored, :boolean, default: false)
+    field(:sold, :boolean, default: false)
   end
 end

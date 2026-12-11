@@ -1,16 +1,20 @@
 import type { ActiveFarm } from "../../shared/types";
 import {
 	isMovablePropAsset,
-	props,
-	PURCHASABLE_PROP_TEMPLATES,
 	type MapProp,
 	type MovablePropKey,
+	props,
+	propTemplate,
 } from "./mapData";
 
 export interface PlacedFarmProp extends MapProp {
 	index: number;
 }
 type Override = ActiveFarm["prop_overrides"][number];
+
+/** A prop that is carried, stored in the barn, or sold is not on the map. */
+const hidden = (change: Override): boolean =>
+	change.carried || change.stored || change.sold;
 
 /** Apply per-farm overrides to the shared starter layout; the train stays fixed. */
 export function placedFarmProps(
@@ -27,13 +31,13 @@ export function placedFarmProps(
 			change.asset !== original.asset
 		)
 			return [{ ...original, index }];
-		if (change.carried) return [];
+		if (hidden(change)) return [];
 		return [{ ...original, x: change.x, y: change.y, index }];
 	});
 	const purchased = overrides.flatMap((change) => {
-		if (change.carried || props[change.index]) return [];
-		const template = PURCHASABLE_PROP_TEMPLATES[change.asset as MovablePropKey];
-		if (!template || template.asset !== change.asset) return [];
+		if (hidden(change) || props[change.index]) return [];
+		const template = propTemplate(change.asset as MovablePropKey);
+		if (!template) return [];
 		return [{ ...template, x: change.x, y: change.y, index: change.index }];
 	});
 	return [...starter, ...purchased];

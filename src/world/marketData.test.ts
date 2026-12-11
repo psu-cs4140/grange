@@ -103,6 +103,7 @@ describe("market definitions", () => {
 			"equipment",
 			"build",
 			"supplies",
+			"decor",
 		]);
 		expect(MARKETS.hardware.defaultCategory).toBe("materials");
 		expect(MARKET_CATEGORIES.materials.items).toEqual([
@@ -121,6 +122,9 @@ describe("market definitions", () => {
 			"shovel",
 		]);
 		expect(MARKET_CATEGORIES.build.items).toEqual(["fence", "gate"]);
+		// The Decorations tab is rendered by its own stall, not the generic grid.
+		expect(MARKET_CATEGORIES.decor.items).toEqual([]);
+		expect(MARKET_CATEGORIES.decor.label).toBe("Decorations");
 		expect(MARKET_ITEMS.sprinkler.kind).toBe("buy");
 		expect(MARKET_ITEMS.sprinkler.price).toBe(75);
 		expect(MARKET_ITEMS.fence.price).toBe(5);

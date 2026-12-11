@@ -54,14 +54,23 @@ describe("barn storage model", () => {
 });
 
 describe("barn storage item rules", () => {
-	it("refuses to store placed buildings and decor", () => {
+	it("refuses to store core buildings", () => {
 		expect(isBarnStorable("barn")).toBe(false);
+		expect(isBarnStorable("farmhouse")).toBe(false);
 		expect(isBarnStorable("brewery")).toBe(false);
-		expect(isBarnStorable("oak-tree")).toBe(false);
 	});
 
-	it("stores produce, seeds, materials, fish, and tools", () => {
-		for (const id of ["tomato", "seed-bag", "nails", "minnow", "hoe"] as const) {
+	it("stores decorations along with produce, seeds, materials, fish, and tools", () => {
+		for (const id of [
+			"tomato",
+			"seed-bag",
+			"nails",
+			"minnow",
+			"hoe",
+			"oak-tree",
+			"bench",
+			"blue-flowers",
+		] as const) {
 			expect(isBarnStorable(id)).toBe(true);
 		}
 	});
@@ -72,6 +81,7 @@ describe("barn storage item rules", () => {
 		expect(isFarmMirroredItem("beer")).toBe(true);
 		expect(isFarmMirroredItem("cow")).toBe(true);
 		expect(isFarmMirroredItem("fence")).toBe(true);
+		expect(isFarmMirroredItem("bench")).toBe(true);
 		// These have no farm mirror, so the barn ack must restore them.
 		expect(isFarmMirroredItem("seed-bag")).toBe(false);
 		expect(isFarmMirroredItem("minnow")).toBe(false);
@@ -90,7 +100,7 @@ describe("targeted drops in inventory and barn", () => {
 		expect(useInventoryStore.getState().hotbar[8].itemId).toBeNull();
 	});
 
-	it("consumes preferredDropTarget once during mirrored reconciliation without duplicating", () => {
+	it("consumes a preferred target once during mirrored reconciliation", () => {
 		setPreferredDropTarget("tomato", { area: "grid", index: 4 });
 		const store = useInventoryStore.getState();
 		store.addItem("tomato", 5);
@@ -98,7 +108,7 @@ describe("targeted drops in inventory and barn", () => {
 			itemId: "tomato",
 			count: 5,
 		});
-		// Subsequent add without a preferred target falls back to normal placement.
+		// Subsequent adds without a preferred target fall back to normal placement.
 		store.addItem("wheat", 2);
 		expect(useInventoryStore.getState().hotbar[8]).toEqual({
 			itemId: "wheat",

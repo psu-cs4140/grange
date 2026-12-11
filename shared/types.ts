@@ -152,6 +152,10 @@ export interface ActiveFarm {
 		x: number;
 		y: number;
 		carried: boolean;
+		/** True while the prop sits in the barn's storage container. */
+		stored: boolean;
+		/** True once a decoration has been sold back to the market. */
+		sold: boolean;
 	}>;
 	prop_inventory: Record<string, number>;
 	/** Items stored in the barn's storage container. */

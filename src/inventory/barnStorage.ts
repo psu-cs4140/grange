@@ -1,4 +1,4 @@
-import { isMovablePropAsset } from "../world/mapData";
+import { isDecorPropAsset, isMovablePropAsset } from "../world/mapData";
 import { ITEMS, type ItemId } from "./items";
 
 /**
@@ -27,6 +27,7 @@ export function barnEntries(storage: Record<string, number>): BarnEntry[] {
 		.map(([itemId, count]) => ({ itemId: itemId as ItemId, count }));
 }
 
+/** One item id per barn slot, or null when the slot is empty. */
 export type BarnLayout = (ItemId | null)[];
 
 export function emptyBarnLayout(): BarnLayout {
@@ -41,7 +42,7 @@ export function emptyBarnLayout(): BarnLayout {
 export function reconcileBarnLayout(
 	layout: BarnLayout,
 	storage: Record<string, number>,
-): BarnEntry[] | (BarnEntry | null)[] {
+): (BarnEntry | null)[] {
 	const next = emptyBarnLayout();
 	const seen = new Set<ItemId>();
 
@@ -70,6 +71,7 @@ export function reconcileBarnLayout(
 	);
 }
 
+/** Moves `item` into `targetIndex`, clearing any earlier slot it occupied. */
 export function placeInBarnLayout(
 	layout: BarnLayout,
 	item: ItemId,
@@ -83,6 +85,7 @@ export function placeInBarnLayout(
 	return next;
 }
 
+/** Swaps the contents of two barn slots. */
 export function swapBarnLayout(
 	layout: BarnLayout,
 	fromIndex: number,
@@ -104,6 +107,7 @@ export function swapBarnLayout(
 
 const STORAGE_PREFIX = "grange:barn-layout:";
 
+/** Loads a farm's remembered barn slot order from localStorage. */
 export function loadBarnLayout(owner: string): BarnLayout {
 	try {
 		const raw = globalThis.localStorage?.getItem(`${STORAGE_PREFIX}${owner}`);
@@ -119,6 +123,7 @@ export function loadBarnLayout(owner: string): BarnLayout {
 	}
 }
 
+/** Persists a farm's barn slot order so it survives a reload. */
 export function saveBarnLayout(owner: string, layout: BarnLayout): void {
 	try {
 		globalThis.localStorage?.setItem(
@@ -131,16 +136,18 @@ export function saveBarnLayout(owner: string, layout: BarnLayout): void {
 }
 
 /**
- * Buildings and decor keep the farm spot recorded by their `farm_props` row, so
- * storing one would strand it. The server refuses these deposits too.
+ * Core buildings keep the farm spot recorded by their `farm_props` row, so
+ * storing one would strand it. Decorations are movable and tradable, so they
+ * may be stored; the server routes them through their `farm_props` row.
  */
 export function isBarnStorable(itemId: string): boolean {
-	return !isMovablePropAsset(itemId);
+	return !isMovablePropAsset(itemId) || isDecorPropAsset(itemId);
 }
 
 /**
  * Items whose authoritative count the farm broadcast mirrors into the inventory
- * (produce, drinks, livestock, and the farm's fence/gate/sprinkler supply).
+ * (produce, drinks, livestock, decorations, and the farm's fence/gate/sprinkler
+ * supply).
  *
  * A withdrawal moves the stack back into that count, so the following
  * `farmUpdate` restores it. Adding it locally as well would double it.
@@ -152,6 +159,7 @@ export function isFarmMirroredItem(itemId: ItemId): boolean {
 		kind === "drink" ||
 		kind === "potion" ||
 		kind === "animal" ||
+		isDecorPropAsset(itemId) ||
 		itemId === "fence" ||
 		itemId === "gate" ||
 		itemId === "sprinkler"
