@@ -122,3 +122,39 @@ test("Quit to Main Menu keeps the session and returns to the menu", async ({
 	await enterFarm(page);
 	await expect(page).toHaveURL(/\/world$/);
 });
+
+test("right-click splits a chosen number of items off a stack", async ({
+	page,
+}) => {
+	await registerFast(page, uniqueName("Sprout"));
+
+	await page.keyboard.press("i");
+	const panel = page.getByTestId("inventory-panel");
+	await expect(panel).toBeVisible();
+
+	const fence = panel.getByTestId("slot-hotbar-5");
+	await expect(fence).toHaveAttribute("data-item", "fence");
+	await expect(fence).toHaveAttribute("data-count", "20");
+
+	await fence.click({ button: "right" });
+	const dialog = page.getByTestId("split-dialog");
+	await expect(dialog).toBeVisible();
+	await expect(page.getByTestId("split-input")).toHaveValue("10");
+
+	await page.getByTestId("split-input").fill("3");
+	await page.getByTestId("split-confirm").click();
+
+	await expect(page.getByTestId("split-dialog")).toHaveCount(0);
+	await expect(panel.getByTestId("slot-hotbar-5")).toHaveAttribute(
+		"data-count",
+		"17",
+	);
+	await expect(panel.getByTestId("slot-grid-0")).toHaveAttribute(
+		"data-item",
+		"fence",
+	);
+	await expect(panel.getByTestId("slot-grid-0")).toHaveAttribute(
+		"data-count",
+		"3",
+	);
+});
