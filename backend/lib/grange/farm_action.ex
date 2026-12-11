@@ -20,7 +20,9 @@ defmodule Grange.FarmAction do
     "place_animal" => :place_animal,
     "remove_animal" => :remove_animal,
     "place_sprinkler" => :place_sprinkler,
-    "remove_sprinkler" => :remove_sprinkler
+    "remove_sprinkler" => :remove_sprinkler,
+    "place_trough" => :place_trough,
+    "remove_trough" => :remove_trough
   }
 
   def kind(value), do: Map.get(@kinds, to_string(value))
@@ -51,9 +53,13 @@ defmodule Grange.FarmAction do
       crop: crop(fetch(action, "crop")),
       animal: animal(fetch(action, "animal")),
       animal_id: fetch(action, "animal_id"),
+      trough_kind: trough_kind(fetch(action, "trough_kind")),
       tool: tool(fetch(action, "tool"))
     }
   end
+
+  defp trough_kind(value) when value in ~w(feeding water), do: value
+  defp trough_kind(_value), do: nil
 
   defp crop(value) when is_binary(value) do
     if Crops.id?(value), do: value, else: nil

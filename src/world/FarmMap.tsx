@@ -43,6 +43,7 @@ import { useHouseMenu } from "./useHouseMenu";
 import { useLivestockPurchase } from "./useLivestockPurchase";
 import { useNpcTrade } from "./useNpcTrade";
 import { useRealtor } from "./useRealtor";
+import { useTroughs } from "./useTroughs";
 import { useFarmVisit } from "./useFarmVisit";
 import { useWelcomeNotice } from "./useWelcomeNotice";
 import { useWorldEngine } from "./useWorldEngine";
@@ -124,6 +125,9 @@ export default function FarmMap() {
 	const brewery = useBrewery(target, () =>
 		sceneRef.current?.setMenuPaused(false),
 	);
+	const troughs = useTroughs(target, () =>
+		sceneRef.current?.setMenuPaused(false),
+	);
 	const [fishingOpen, setFishingOpen] = useState(false);
 	const [emotes, setEmotes] = useState<string[]>([]);
 	const [engineReady, setEngineReady] = useState(false);
@@ -143,8 +147,7 @@ export default function FarmMap() {
 		sell: sellToNpc,
 		buySeeds: buyNpcSeeds,
 	} = useNpcTrade(sceneRef, target, isOwner);
-	const npcStage = npcStatus?.stage ?? "none";
-	const telemetry = useWorldTelemetry({ hubPeers, farmPeers, npcStage, farm });
+	const telemetry = useWorldTelemetry({ hubPeers, farmPeers, npcStage: npcStatus?.stage ?? "none", farm });
 	const { openFarmTravelMenu, openMarketplaceTravelMenu } = useWorldTravel({
 		target,
 		username,
@@ -192,6 +195,7 @@ export default function FarmMap() {
 		openSign: sign.open,
 		openNpcTrade: openNpc,
 		openBrewery: brewery.openBrewery,
+		openTrough: troughs.openTrough,
 		openFarmTravelMenu,
 		openMarketplaceTravelMenu,
 		openSignTravel: overlays.openSignTravel,
@@ -311,6 +315,13 @@ export default function FarmMap() {
 				scriptedPokerOpen={overlays.scriptedPokerOpen}
 				onCloseScriptedPoker={overlays.closeScriptedPoker}
 				onWinScriptedPoker={overlays.handleWinScriptedPoker}
+				trough={troughs.activeTrough}
+				troughBusy={troughs.busy}
+				troughMessage={troughs.message}
+				onAddTroughStock={troughs.addStock}
+				onCollectTroughBuckets={troughs.collectBuckets}
+				onCloseTrough={troughs.closeTrough}
+				onDismissRunaway={troughs.dismissRunaway}
 			/>
 			<EmoteWheel />
 		</main>

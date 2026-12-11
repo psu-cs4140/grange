@@ -123,6 +123,11 @@
 	transform: none;
 }
 
+.pause-sleep-row {
+	display: flex;
+	gap: 0.45rem;
+}
+
 .pause-voice {
 	display: flex;
 	flex-direction: column;
@@ -154,6 +159,7 @@
 	gap: 0.4rem;
 }
 
+.pause-sleep-row .pause-button,
 .pause-voice-actions .pause-button {
 	flex: 1;
 	font-size: 0.8rem;

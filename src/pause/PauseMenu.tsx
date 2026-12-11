@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { dayPhaseNow } from "../../shared/mechanics";
 import { logout } from "../auth";
-import { emitSleep } from "../socket";
+import { emitAdvanceCycle, emitSleep } from "../socket";
 import { useGameStore } from "../store";
 import {
 	disableVoice,
@@ -31,6 +31,7 @@ export function PauseMenu() {
 	const [note, setNote] = useState<string | null>(null);
 	const [sleepNote, setSleepNote] = useState<string | null>(null);
 	const isNight = worldTime ? dayPhaseNow(worldTime) === "night" : false;
+	const isOwner = Boolean(username && activeFarm?.owner === username);
 
 	if (!paused) return null;
 
@@ -51,6 +52,22 @@ export function PauseMenu() {
 					? "You slept through the night."
 					: "Sleep vote started.",
 			);
+		});
+	}
+
+	function requestAdvanceCycle() {
+		const owner = activeFarm?.owner;
+		if (!owner) {
+			setSleepNote("Visit your farm to jump a cycle.");
+			return;
+		}
+		setSleepNote(null);
+		emitAdvanceCycle(owner, (res) => {
+			if (!res.ok) {
+				setSleepNote(res.error ?? "Could not advance cycle.");
+				return;
+			}
+			setSleepNote("Jumped ahead 1 full day and night cycle.");
 		});
 	}
 
@@ -176,15 +193,26 @@ export function PauseMenu() {
 					>
 						Whitelist Management
 					</button>
-					<button
-						type="button"
-						data-testid="pause-sleep"
-						className="pause-button"
-						disabled={!isNight}
-						onClick={requestSleep}
-					>
-						{isNight ? "Sleep Until Morning" : "Sleep (only at night)"}
-					</button>
+					<div className="pause-sleep-row">
+						<button
+							type="button"
+							data-testid="pause-sleep"
+							className="pause-button"
+							disabled={!isNight}
+							onClick={requestSleep}
+						>
+							{isNight ? "Sleep Until Morning" : "Sleep (only at night)"}
+						</button>
+						<button
+							type="button"
+							data-testid="pause-advance-cycle"
+							className="pause-button"
+							disabled={!isOwner}
+							onClick={requestAdvanceCycle}
+						>
+							Jump +1 Day/Night
+						</button>
+					</div>
 					<button
 						type="button"
 						data-testid="pause-quit-menu"

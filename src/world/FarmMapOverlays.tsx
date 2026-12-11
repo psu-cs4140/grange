@@ -1,4 +1,6 @@
+import { AnimalRunawayModal } from "./AnimalRunawayModal";
 import { BankWindow } from "./BankWindow";
+import { TroughWindow } from "./TroughWindow";
 import { CasinoOverlays, type CasinoOverlay } from "./CasinoOverlays";
 import { FishingOverlay } from "./FishingOverlay";
 import { HouseMenu } from "./HouseMenu";
@@ -16,7 +18,7 @@ import type { LivestockPen } from "./livestockData";
 import type { MarketItemId } from "./marketData";
 import type { MarketItemControl } from "./MarketWindow";
 import type { NpcCrop, NpcSeedOffer } from "./npcQuest";
-import type { ActiveFarm, NpcQuestStatus } from "../../shared/types";
+import type { ActiveFarm, FarmTrough, NpcQuestStatus } from "../../shared/types";
 
 interface FarmMapOverlaysProps {
 	market: MarketId | null;
@@ -61,6 +63,13 @@ interface FarmMapOverlaysProps {
 	scriptedPokerOpen: boolean;
 	onCloseScriptedPoker: () => void;
 	onWinScriptedPoker: () => void;
+	trough: FarmTrough | null;
+	troughBusy: boolean;
+	troughMessage: string | null;
+	onAddTroughStock: (troughId: number, count: number) => void;
+	onCollectTroughBuckets: (troughId: number) => void;
+	onCloseTrough: () => void;
+	onDismissRunaway: () => void;
 }
 
 export function FarmMapOverlays(props: FarmMapOverlaysProps) {
@@ -143,6 +152,24 @@ export function FarmMapOverlays(props: FarmMapOverlaysProps) {
 				<ScriptedPokerOverlay
 					onClose={props.onCloseScriptedPoker}
 					onWin={props.onWinScriptedPoker}
+				/>
+			)}
+			{props.trough && (
+				<TroughWindow
+					trough={props.trough}
+					isOwner={props.isOwner}
+					busy={props.troughBusy}
+					message={props.troughMessage}
+					onAddStock={props.onAddTroughStock}
+					onCollectBuckets={props.onCollectTroughBuckets}
+					onClose={props.onCloseTrough}
+				/>
+			)}
+			{props.isOwner && props.farm?.runaway_notice && (
+				<AnimalRunawayModal
+					notice={props.farm.runaway_notice}
+					busy={props.troughBusy}
+					onDismiss={props.onDismissRunaway}
 				/>
 			)}
 		</>

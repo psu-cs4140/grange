@@ -18,6 +18,8 @@ export function useFarmObjectInventory(
 	const fenceCount = farm?.fence_count;
 	const gateCount = farm?.gate_count;
 	const sprinklerCount = farm?.sprinkler_count;
+	const feedingTroughCount = farm?.feeding_trough_count;
+	const waterTroughCount = farm?.water_trough_count;
 	const propInventory = farm?.prop_inventory;
 	const ownedAnimals = farm?.animals;
 	const goods = farm?.livestock_goods;
@@ -41,6 +43,14 @@ export function useFarmObjectInventory(
 		if (inventoryHydrated && sprinklerCount !== undefined && isOwner)
 			setItemCount("sprinkler", sprinklerCount);
 	}, [sprinklerCount, isOwner, inventoryHydrated, setItemCount]);
+	useEffect(() => {
+		if (inventoryHydrated && feedingTroughCount !== undefined && isOwner)
+			setItemCount("feeding-trough", feedingTroughCount);
+	}, [feedingTroughCount, isOwner, inventoryHydrated, setItemCount]);
+	useEffect(() => {
+		if (inventoryHydrated && waterTroughCount !== undefined && isOwner)
+			setItemCount("water-trough", waterTroughCount);
+	}, [waterTroughCount, isOwner, inventoryHydrated, setItemCount]);
 	useEffect(() => {
 		if (!inventoryHydrated || !propInventory || !isOwner) return;
 		for (const asset of MOVABLE_PROP_ASSETS)

@@ -19,6 +19,7 @@ import type { BlockRegistry } from "./blocking";
 import type { FarmPropLayer } from "./farmPropLayer";
 import type { FenceLayer } from "./fenceRendering";
 import type { SprinklerLayer } from "./sprinklerRendering";
+import type { TroughLayer } from "./TroughLayer";
 import type { ActiveFarm } from "../../shared/types";
 
 export function createFarmPlayer(scene: ex.Scene): ex.Actor {
@@ -102,11 +103,13 @@ export function syncFarmLayers(
 	fences: FenceLayer,
 	sprinklers: SprinklerLayer,
 	animals: AnimalLayer,
+	troughs: TroughLayer,
 	farm: ActiveFarm | null,
 	hasTrain = true,
 ): void {
 	farmProps.set(farm?.prop_overrides ?? [], hasTrain, farm?.sign_text ?? "");
 	fences.set(farm?.fences ?? [], farm?.gates ?? []);
 	sprinklers.set(farm?.sprinklers ?? []);
+	troughs.sync(farm);
 	animals.set(farm, blocks);
 }

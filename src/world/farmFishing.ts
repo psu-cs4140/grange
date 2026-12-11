@@ -1,16 +1,19 @@
+import { selectedFarmItem } from "./fenceActions";
+import { isRodId } from "./fishingData";
 import type { InputManager } from "./InputManager";
 import { isNearWater } from "./mapData";
 
+type RiverMode = "fish" | "fill" | null;
+
 /**
- * Offers shoreline fishing on the farm. Owns the "Press E to fish" prompt,
- * arbitrating it against the train travel prompt, opens the fishing overlay on
- * a fresh E press, and remembers whether the overlay has paused the scene.
- * Kept separate from FarmMapScene so that class stays within the file budget.
+ * Offers shoreline fishing and bucket filling on the farm.
+ * Shows "Press E to fish" only while holding a rod, "Press E to fill bucket"
+ * only while holding an empty bucket, and nothing otherwise.
  */
 export class FarmFishing {
 	private travel: string | null = null;
 	private ride: string | null = null;
-	private ready = false;
+	private mode: RiverMode = null;
 	private paused = false;
 	private published: string | null = null;
 
@@ -18,6 +21,7 @@ export class FarmFishing {
 		private readonly isOwner: boolean,
 		private readonly onOpen: () => void,
 		private readonly publish: (prompt: string | null) => void,
+		private readonly onFillBucket: () => void = () => {},
 	) {}
 
 	/** True while the fishing overlay owns input. */
@@ -37,30 +41,45 @@ export class FarmFishing {
 		this.flush();
 	}
 
-	/** Called each frame after travel; opens fishing on a fresh E press. */
+	/** Called each frame after travel; handles fishing or bucket filling on E. */
 	update(y: number, input: InputManager): void {
+		const held = selectedFarmItem();
 		const near = this.isOwner && isNearWater(y);
-		if (near !== this.ready) {
-			this.ready = near;
+		const nextMode: RiverMode = !near
+			? null
+			: held && isRodId(held)
+				? "fish"
+				: held === "empty-bucket"
+					? "fill"
+					: null;
+		if (nextMode !== this.mode) {
+			this.mode = nextMode;
 			this.flush();
 		}
 		// Always drain the key so a press made away from the water cannot
 		// linger and fire the moment the player reaches the shore.
 		const pressed = input.consumePressed("KeyE");
-		if (near && pressed) this.onOpen();
+		if (nextMode === "fish" && pressed) this.onOpen();
+		else if (nextMode === "fill" && pressed) this.onFillBucket();
 	}
 
 	setPaused(paused: boolean): void {
 		if (this.paused === paused) return;
 		this.paused = paused;
-		if (paused && this.ready) {
-			this.ready = false;
+		if (paused && this.mode !== null) {
+			this.mode = null;
 			this.flush();
 		}
 	}
 
 	private flush(): void {
-		const next = this.travel ?? this.ride ?? (this.ready ? "Press E to fish" : null);
+		const riverPrompt =
+			this.mode === "fish"
+				? "Press E to fish"
+				: this.mode === "fill"
+					? "Press E to fill bucket"
+					: null;
+		const next = this.travel ?? this.ride ?? riverPrompt;
 		if (next === this.published) return;
 		this.published = next;
 		this.publish(next);

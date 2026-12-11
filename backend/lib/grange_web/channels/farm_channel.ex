@@ -24,6 +24,7 @@ defmodule GrangeWeb.FarmChannel do
     Accounts,
     Chat,
     FarmAnimals,
+    FarmCycle,
     FarmPresence,
     FarmProps,
     FarmStore,
@@ -152,6 +153,24 @@ defmodule GrangeWeb.FarmChannel do
 
   def handle_in("usePotion", _payload, socket),
     do: {:reply, {:error, %{error: "invalid potion"}}, socket}
+
+  @impl true
+  def handle_in("fillBucket", _payload, socket) do
+    authorize_owner(socket, fn owner -> FarmChannelActions.fill_bucket(socket, owner) end)
+  end
+
+  @impl true
+  def handle_in("troughAction", %{"action" => action}, socket) when is_map(action) do
+    authorize_owner(socket, fn owner -> FarmChannelActions.trough_act(socket, owner, action) end)
+  end
+
+  def handle_in("troughAction", _payload, socket),
+    do: {:reply, {:error, %{error: "invalid trough action"}}, socket}
+
+  @impl true
+  def handle_in("dismissRunawayNotice", _payload, socket) do
+    authorize_owner(socket, fn owner -> FarmChannelActions.dismiss_runaway(socket, owner) end)
+  end
 
   # The farmhand's quest is owner-only: he stands on the owner's farm and
   # trades from the owner's barn and wallet.
@@ -338,6 +357,18 @@ defmodule GrangeWeb.FarmChannel do
 
   def handle_in("sleepVote", _payload, socket),
     do: {:reply, {:error, %{error: "invalid vote"}}, socket}
+
+  @impl true
+  def handle_in("advanceCycle", _payload, socket) do
+    with_user(socket, fn owner, username ->
+      if owner == username do
+        FarmCycle.advance(owner)
+        {:reply, :ok, socket}
+      else
+        {:reply, {:error, %{error: "only the farm owner can advance a cycle"}}, socket}
+      end
+    end)
+  end
 
   # Farm chat is room-scoped, not subscription-scoped: a player whose presence
   # is paused (standing in town) keeps the channel for owner-only actions but

@@ -113,7 +113,13 @@ describe("market definitions", () => {
 		expect(MARKET_ITEMS["wood-plank"].price).toBe(20);
 		expect(MARKET_ITEMS.stone.price).toBe(15);
 		expect(MARKET_ITEMS.nails.price).toBe(5);
-		expect(MARKET_CATEGORIES.supplies.items).toEqual(["sprinkler"]);
+		expect(MARKET_CATEGORIES.supplies.items).toEqual([
+			"sprinkler",
+			"feeding-trough",
+			"water-trough",
+			"empty-bucket",
+			"animal-feed",
+		]);
 		expect(MARKET_CATEGORIES.equipment.items).toEqual([
 			"hoe",
 			"watering-can",

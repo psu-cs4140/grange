@@ -10,7 +10,7 @@ defmodule Grange.SleepVotes do
 
   use GenServer
 
-  alias Grange.{DayNight, FarmPresence, FarmStore, WorldClock}
+  alias Grange.{DayNight, FarmBroadcast, FarmPresence, FarmStore, TroughCycle, WorldClock}
 
   @timeout_ms 30_000
 
@@ -169,6 +169,7 @@ defmodule Grange.SleepVotes do
   defp skip_to_day do
     WorldClock.skip_to_day()
     FarmStore.apply_dawn_catalysts()
+    Enum.each(TroughCycle.resolve_all(), &FarmBroadcast.farm/1)
   end
 
   defp public(vote) do

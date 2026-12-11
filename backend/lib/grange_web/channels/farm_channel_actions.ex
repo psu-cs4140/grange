@@ -6,10 +6,12 @@ defmodule GrangeWeb.FarmChannelActions do
     Brewing,
     FarmGateActions,
     FarmStore,
+    FarmTroughs,
     Inventory,
     NpcQuest,
     PlayerItems,
-    Potions
+    Potions,
+    TroughCycle
   }
 
   # Farm actions require owner or an enabled visitor-edit flag.
@@ -114,5 +116,43 @@ defmodule GrangeWeb.FarmChannelActions do
       {:ok, farm} -> {:reply, {:ok, %{farm: farm}}, socket}
       {:error, reason} -> {:reply, {:error, %{error: reason}}, socket}
     end
+  end
+
+  def fill_bucket(socket, owner) do
+    case PlayerItems.fill_bucket(owner) do
+      :ok -> {:reply, {:ok, %{items: PlayerItems.map(owner)}}, socket}
+      {:error, reason} -> {:reply, {:error, %{error: reason}}, socket}
+    end
+  end
+
+  def trough_act(socket, owner, %{"kind" => "add_stock", "trough_id" => id} = payload)
+      when is_integer(id) do
+    count = Map.get(payload, "count", 1)
+
+    with :ok <- FarmTroughs.add_stock(owner, id, count),
+         {:ok, _farm} <- FarmStore.refresh(owner) do
+      {:reply, {:ok, %{items: PlayerItems.map(owner)}}, socket}
+    else
+      {:error, reason} -> {:reply, {:error, %{error: reason}}, socket}
+    end
+  end
+
+  def trough_act(socket, owner, %{"kind" => "collect_buckets", "trough_id" => id})
+      when is_integer(id) do
+    with :ok <- FarmTroughs.collect_empty_buckets(owner, id),
+         {:ok, _farm} <- FarmStore.refresh(owner) do
+      {:reply, {:ok, %{items: PlayerItems.map(owner)}}, socket}
+    else
+      {:error, reason} -> {:reply, {:error, %{error: reason}}, socket}
+    end
+  end
+
+  def trough_act(socket, _owner, _action),
+    do: {:reply, {:error, %{error: "invalid trough action"}}, socket}
+
+  def dismiss_runaway(socket, owner) do
+    :ok = TroughCycle.dismiss_notice(owner)
+    {:ok, _farm} = FarmStore.refresh(owner)
+    {:reply, :ok, socket}
   end
 end

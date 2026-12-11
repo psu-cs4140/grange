@@ -64,6 +64,14 @@ defmodule Grange.FarmCatalysts do
     |> apply_rows()
   end
 
+  @doc "Applies every pending catalyst for a specific farm owner."
+  @spec apply_owner(String.t()) :: [map()]
+  def apply_owner(owner) do
+    from(c in FarmCatalyst, where: c.owner == ^owner, order_by: [c.item])
+    |> Repo.all()
+    |> apply_rows()
+  end
+
   defp schedule(owner, item, standard, rare) do
     result = Repo.transaction(fn -> queue(owner, item, standard, rare) end)
 

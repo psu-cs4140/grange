@@ -187,3 +187,4 @@ export function rebindAuth(): void {
 
 export * from "./world/farmActionSocket";
 export * from "./world/farmSocket";
+export * from "./world/farmTimeSocket";
