@@ -13,6 +13,7 @@ import { BlockRegistry } from "./blocking";
 import { useComboStore } from "./comboStore";
 import { CropLayer } from "./cropLayer";
 import { FarmBarn } from "./FarmBarn";
+import { FarmGreenhouse } from "./FarmGreenhouse";
 import { canOpenFarmEmotes, FarmEmotes } from "./farmSceneEmotes";
 import { playFarmerAction } from "./farmerSprite";
 import { FarmRider } from "./farmRider";
@@ -33,12 +34,7 @@ import { clearStalePlacements, farmActionOnSpace } from "./farmSceneInput";
 import { updateFarmInteractions } from "./farmSceneInteractions";
 import { pauseFarmScene } from "./farmScenePause";
 import { FarmScenePresence } from "./farmScenePresence";
-import {
-	createFarmPlayer,
-	freezeFarmPlayer,
-	moveFarmPlayer,
-	syncFarmLayers,
-} from "./farmSceneSetup";
+import { createFarmPlayer, freezeFarmPlayer, moveFarmPlayer, syncFarmLayers } from "./farmSceneSetup";
 import { FarmTileSync } from "./farmSceneTiles";
 import { buildTerrain } from "./farmTerrain";
 import { FarmToolInput } from "./farmToolInput";
@@ -83,6 +79,7 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 	private readonly travel: FarmTravel;
 	private readonly riding: HorseRiding;
 	private readonly barn: FarmBarn;
+	private readonly greenhouse: FarmGreenhouse;
 	private readonly fishing: FarmFishing;
 	private npc?: FarmNpc;
 	private train!: TrainController;
@@ -118,10 +115,9 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 			isOwner,
 			isNightNow,
 		);
-		this.riding = new HorseRiding((prompt) =>
-			this.fishing.setRidePrompt(prompt),
-		);
+		this.riding = new HorseRiding((p) => this.fishing.setRidePrompt(p));
 		this.barn = new FarmBarn(isOwner);
+		this.greenhouse = new FarmGreenhouse(isOwner);
 	}
 
 	override onInitialize(engine: ex.Engine): void {
@@ -163,6 +159,7 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 			blocks: this.blocks,
 			farmProps: this.farmProps,
 			barn: this.barn,
+			greenhouse: this.greenhouse,
 			placement: this.placement,
 			fencePlacement: this.fencePlacement,
 			sprinklerPlacement: this.sprinklerPlacement,
@@ -260,6 +257,7 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 			train: this.train,
 			travel: this.travel,
 			barn: this.barn,
+			greenhouse: this.greenhouse,
 			fishing: this.fishing,
 			riding: this.riding,
 			farmProps: this.farmProps,

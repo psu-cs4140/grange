@@ -167,7 +167,7 @@ function syncPeers(peers: VoicePeer[]): void {
 		if (!PLAYERS.has(peer.id) && stream) {
 			const connection = makePeer(peer.id, stream);
 			PLAYERS.set(peer.id, connection);
-			void connection.negotiate();
+			if (!connection.polite) void connection.negotiate();
 		}
 	}
 

@@ -46,7 +46,12 @@ export class AnimalLayer {
 		this.farm = farm;
 		this.blocks = blocks;
 		const placed = farm?.placed_animals ?? [];
-		const signature = placed.map(({ id, species, x, y, facing_right, produce_at }) => `${id}:${species}:${x}:${y}:${facing_right}:${produce_at}`).join("|");
+		const signature = placed
+			.map(
+				({ id, species, x, y, facing_right, produce_at }) =>
+					`${id}:${species}:${x}:${y}:${facing_right}:${produce_at}`,
+			)
+			.join("|");
 		if (signature === this.signature) return;
 		this.signature = signature;
 		const previous = new Map(this.animals.map((animal) => [animal.saved.id, animal]));
@@ -57,12 +62,23 @@ export class AnimalLayer {
 				this.syncPosition(existing, home);
 				return existing;
 			}
-			const actor = new ex.Actor({ pos: center(home.x, home.y), anchor: ex.vec(0.5, 1) });
+			const actor = new ex.Actor({
+				pos: center(home.x, home.y),
+				anchor: ex.vec(0.5, 1),
+			});
 			this.scene.add(actor);
 			const animal: AnimalState = {
-				actor, home, saved: home, saving: false,
-				phase: "idle", elapsed: 0, duration: 1200 + Math.random() * 1800,
-				target: null, walkFrom: null, facingRight: home.facing_right ?? false, painted: "",
+				actor,
+				home,
+				saved: home,
+				saving: false,
+				phase: "idle",
+				elapsed: 0,
+				duration: 1200 + Math.random() * 1800,
+				target: null,
+				walkFrom: null,
+				facingRight: home.facing_right ?? false,
+				painted: "",
 			};
 			this.paint(animal);
 			return animal;
@@ -149,15 +165,30 @@ export class AnimalLayer {
 			const x = currentX + dx;
 			const y = currentY + dy;
 			if (!ownsFarmTile(x, y, farm.land_level ?? 0)) continue;
-			if (Math.abs(x - animal.home.x) + Math.abs(y - animal.home.y) > 4) continue;
-			if (!openStep(currentX, currentY, x, y, farm.fences ?? [], farm.gates ?? [])) continue;
-			if (this.blocks.isBlocked(x, y) || farm.tiles.some((tile) => tile.x === x && tile.y === y)) continue;
-			if (this.animals.some((other) => other !== animal && (
-				(other.saved.x === x && other.saved.y === y) ||
-				(Math.floor(other.actor.pos.x / TILE_SIZE) === x &&
-					Math.floor(other.actor.pos.y / TILE_SIZE) === y) ||
-				(other.target !== null && Math.floor(other.target.x / TILE_SIZE) === x &&
-					Math.floor(other.target.y / TILE_SIZE) === y)))) continue;
+			if (Math.abs(x - animal.home.x) + Math.abs(y - animal.home.y) > 4)
+				continue;
+			if (
+				!openStep(currentX, currentY, x, y, farm.fences ?? [], farm.gates ?? [])
+			)
+				continue;
+			if (
+				this.blocks.isBlocked(x, y) ||
+				farm.tiles.some((tile) => tile.x === x && tile.y === y)
+			)
+				continue;
+			if (
+				this.animals.some(
+					(other) =>
+						other !== animal &&
+						((other.saved.x === x && other.saved.y === y) ||
+							(Math.floor(other.actor.pos.x / TILE_SIZE) === x &&
+								Math.floor(other.actor.pos.y / TILE_SIZE) === y) ||
+							(other.target !== null &&
+								Math.floor(other.target.x / TILE_SIZE) === x &&
+								Math.floor(other.target.y / TILE_SIZE) === y)),
+				)
+			)
+				continue;
 			animal.target = center(x, y);
 			animal.walkFrom = { x: currentX, y: currentY };
 			this.begin(animal, "walk", 0);
@@ -186,9 +217,18 @@ export class AnimalLayer {
 		// Fences/gates can change while an animal is already walking. Recheck the
 		// planned crossing every frame, not only when choosing the destination.
 		const from = animal.walkFrom;
-		if (from && this.farm && !openStep(from.x, from.y,
-			Math.floor(target.x / TILE_SIZE), Math.floor(target.y / TILE_SIZE),
-			this.farm.fences ?? [], this.farm.gates ?? [])) {
+		if (
+			from &&
+			this.farm &&
+			!openStep(
+				from.x,
+				from.y,
+				Math.floor(target.x / TILE_SIZE),
+				Math.floor(target.y / TILE_SIZE),
+				this.farm.fences ?? [],
+				this.farm.gates ?? [],
+			)
+		) {
 			animal.actor.pos = center(animal.saved.x, animal.saved.y);
 			animal.target = null;
 			animal.walkFrom = null;
@@ -198,8 +238,15 @@ export class AnimalLayer {
 		const difference = target.sub(animal.actor.pos);
 		const distance = difference.size;
 		const step = Math.min(distance, delta * 0.025);
-		const next = distance <= step ? target : animal.actor.pos.add(difference.normalize().scale(step));
-		if (from && (Math.floor(next.x / TILE_SIZE) !== from.x || Math.floor(next.y / TILE_SIZE) !== from.y)) {
+		const next =
+			distance <= step
+				? target
+				: animal.actor.pos.add(difference.normalize().scale(step));
+		if (
+			from &&
+			(Math.floor(next.x / TILE_SIZE) !== from.x ||
+				Math.floor(next.y / TILE_SIZE) !== from.y)
+		) {
 			this.checkpoint(animal, from, target);
 			return;
 		}
@@ -212,15 +259,26 @@ export class AnimalLayer {
 		}
 	}
 
-	private checkpoint(animal: AnimalState, from: { x: number; y: number }, target: ex.Vector): void {
+	private checkpoint(
+		animal: AnimalState,
+		from: { x: number; y: number },
+		target: ex.Vector,
+	): void {
 		animal.saving = true;
-		const to = { x: Math.floor(target.x / TILE_SIZE), y: Math.floor(target.y / TILE_SIZE) };
+		const to = {
+			x: Math.floor(target.x / TILE_SIZE),
+			y: Math.floor(target.y / TILE_SIZE),
+		};
 		saveAnimalPosition(animal.saved.id, from, to, (saved) => {
 			animal.saving = false;
 			animal.walkFrom = null;
 			if (saved) {
 				if (to.x !== from.x) animal.facingRight = to.x > from.x;
-				animal.saved = { ...animal.saved, ...to, facing_right: animal.facingRight };
+				animal.saved = {
+					...animal.saved,
+					...to,
+					facing_right: animal.facingRight,
+				};
 			} else {
 				animal.target = null;
 				animal.actor.pos = center(animal.saved.x, animal.saved.y);
@@ -229,7 +287,11 @@ export class AnimalLayer {
 		});
 	}
 
-	private begin(animal: AnimalState, phase: AnimalPhase, duration: number): void {
+	private begin(
+		animal: AnimalState,
+		phase: AnimalPhase,
+		duration: number,
+	): void {
 		animal.phase = phase;
 		animal.elapsed = 0;
 		animal.duration = duration;

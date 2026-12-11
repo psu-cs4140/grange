@@ -3,6 +3,7 @@ import type { ActiveFarm } from "../../shared/types";
 import type { BlockRegistry, TileCoord } from "./blocking";
 import { groundFootprintTiles, rectFootprintTiles } from "./blocking";
 import { withinBarnReach } from "./barnActions";
+import { withinGreenhouseReach } from "./greenhouseActions";
 import { type PlacedFarmProp, placedFarmProps } from "./farmPropData";
 import { createFarmSignGraphic } from "./farmSignGraphic";
 import {
@@ -122,6 +123,21 @@ export class FarmPropLayer {
 					({ prop, height }) =>
 						prop.asset === "barn" &&
 						withinBarnReach(
+							{ x, y },
+							{ x: prop.x, y: prop.y, width: prop.width, height },
+						),
+				)
+				.sort((a, b) => b.prop.y - a.prop.y)[0]?.prop ?? null
+		);
+	}
+
+	greenhouseNear(x: number, y: number): PlacedFarmProp | null {
+		return (
+			[...this.rendered]
+				.filter(
+					({ prop, height }) =>
+						prop.asset === "greenhouse" &&
+						withinGreenhouseReach(
 							{ x, y },
 							{ x: prop.x, y: prop.y, width: prop.width, height },
 						),

@@ -6,6 +6,7 @@ import type { AnimalLayer } from "./AnimalLayer";
 import { animalProducts, livestockProducts } from "./livestockProducts";
 import type { ActiveFarm, NpcQuestStatus } from "../../shared/types";
 import type { FarmBarn } from "./FarmBarn";
+import type { FarmGreenhouse } from "./FarmGreenhouse";
 import type { FarmTravel } from "./FarmTravel";
 import type { FarmFishing } from "./farmFishing";
 import type { FarmNpc } from "./farmNpc";
@@ -29,6 +30,7 @@ export interface FarmInteractionArgs {
 	train: TrainController;
 	travel: FarmTravel;
 	barn: FarmBarn;
+	greenhouse?: FarmGreenhouse;
 	fishing: FarmFishing;
 	riding: HorseRiding;
 	farmProps: FarmPropLayer;
@@ -81,7 +83,9 @@ export function updateFarmInteractions(args: FarmInteractionArgs): void {
 		args.player,
 		args.input,
 		args.train,
-		gate?.prompt ?? args.barn.prompt(args.player, args.farmProps),
+		gate?.prompt ??
+			args.barn.prompt(args.player, args.farmProps) ??
+			args.greenhouse?.prompt(args.player, args.farmProps),
 		npcPrompt(args.player.pos, npc),
 		() => {
 			args.npc?.talkTo(args.player.pos);
@@ -109,6 +113,7 @@ export function updateFarmInteractions(args: FarmInteractionArgs): void {
 		toggleGate(args.owner, gate.gate, args.report);
 	}
 	args.barn.update(args.player, args.input, args.farmProps);
+	args.greenhouse?.update(args.player, args.input, args.farmProps);
 	args.riding.update(args.player, args.input);
 	args.fishing.update(args.player.pos.y, args.input);
 }

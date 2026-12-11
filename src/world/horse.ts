@@ -85,7 +85,6 @@ export class Horse extends ex.Actor {
 		scene.add(this);
 	}
 
-
 	override onPreUpdate(_engine: ex.Engine, elapsed: number): void {
 		if (this.mounted) return;
 		const step = Math.min(elapsed, MAX_STEP_MS);
@@ -127,12 +126,9 @@ export class Horse extends ex.Actor {
 
 	/** Moves under player control while ridden: the horse takes the input vector
 	 * in all directions, flipping to face travel and playing its walk cycle. */
-	ride(
-		direction: InputVector,
-		delta: number,
-		speedMultiplier = 1,
-	): void {
-		const step = (RIDE_SPEED * speedMultiplier * Math.min(delta, MAX_STEP_MS)) / 1000;
+	ride(direction: InputVector, delta: number, speedMultiplier = 1): void {
+		const step =
+			(RIDE_SPEED * speedMultiplier * Math.min(delta, MAX_STEP_MS)) / 1000;
 		const moved = moveAroundObstacles(
 			this.pos.x,
 			this.pos.y,

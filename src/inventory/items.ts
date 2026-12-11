@@ -10,12 +10,7 @@ import { CATALYST_ITEMS, FISH_ITEMS, ROD_ITEMS } from "./specialItems";
 import type { PotionItemId } from "../../shared/potions";
 
 export type ItemId =
-	| "egg"
-	| "milk"
-	| "beef"
-	| "pork"
-	| "mutton"
-	| "chicken"
+	| "egg" | "milk" | "beef" | "pork" | "mutton" | "chicken"
 	| "hoe"
 	| "watering-can"
 	| "scythe"
@@ -239,6 +234,8 @@ export const ITEMS: Record<ItemId, ItemDef> = {
 		icon: "/assets/farm/buildings/farmhouse.webp", description: "Place your farmhouse on clear ground." },
 	barn: { id: "barn", name: "Barn", kind: "building", maxStack: 99,
 		icon: "/assets/farm/buildings/barn.webp", description: "Place your barn on clear ground." },
+	greenhouse: { id: "greenhouse", name: "Greenhouse", kind: "building", maxStack: 99,
+		icon: "/assets/farm/buildings/greenhouse.webp", description: "Place your greenhouse on clear ground." },
 	brewery: { id: "brewery", name: "Brewery", kind: "building", maxStack: 1,
 		icon: "/assets/marketplace/realtor/brewery.png",
 		description: "Place on your home farm. Brewing comes later." },

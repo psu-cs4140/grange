@@ -28,6 +28,7 @@ defmodule GrangeWeb.FarmChannel do
     FarmProps,
     FarmStore,
     FarmTrain,
+    Inventory,
     NpcQuest,
     SleepVotes,
     WorldPosition
@@ -213,6 +214,11 @@ defmodule GrangeWeb.FarmChannel do
   end
 
   @impl true
+  def handle_in("greenhouseAction", %{"action" => action}, socket) do
+    authorize_owner(socket, fn owner -> greenhouse_act(socket, owner, action) end)
+  end
+
+  @impl true
   def handle_in("trainAction", %{"action" => action}, socket) do
     authorize_owner(socket, fn owner -> train_act(socket, owner, action) end)
   end
@@ -293,26 +299,23 @@ defmodule GrangeWeb.FarmChannel do
   # stays joined so owner-only actions such as selling produce still work.
   @impl true
   def handle_in("pausePresence", _payload, socket) do
-    with %{username: username} <- socket.assigns[:user],
-         owner when is_binary(owner) <- socket.assigns[:owner] do
+    with_user(socket, fn owner, username ->
       Presence.untrack(self(), "farm:" <> owner, username)
       {:reply, :ok, assign(socket, :chat_active, false)}
-    else
-      _ -> {:reply, {:error, %{error: "not logged in"}}, socket}
-    end
+    end)
   end
 
   @impl true
   def handle_in("resumePresence", _payload, socket) do
-    with %{username: username} <- socket.assigns[:user],
-         owner when is_binary(owner) <- socket.assigns[:owner] do
+    with_user(socket, fn owner, username ->
       track(username, owner, nil, nil)
       {:reply, :ok, assign(socket, :chat_active, true)}
-    else
-      _ -> {:reply, {:error, %{error: "not logged in"}}, socket}
-    end
+    end)
   end
 
+  # Farm chat is room-scoped, not subscription-scoped: a player whose presence
+  # is paused (standing in town) keeps the channel for owner-only actions but
+  # must not hear the farm behind them.
   @impl true
   def handle_in("sleep", _payload, socket) do
     with_user(socket, fn owner, username ->
@@ -368,6 +371,17 @@ defmodule GrangeWeb.FarmChannel do
 
   defp npc_status(owner, username) when owner == username, do: NpcQuest.status(owner)
   defp npc_status(_owner, _username), do: nil
+
+  defp greenhouse_act(socket, owner, action) do
+    case FarmStore.greenhouse_action(owner, action, owner) do
+      {:ok, :ok} ->
+        reply = %{seeds: Inventory.seeds(owner)}
+        {:reply, {:ok, reply}, socket}
+
+      {:error, reason} ->
+        {:reply, {:error, %{error: reason}}, socket}
+    end
+  end
 
   defp train_act(socket, owner, action) do
     with {:ok, :ok} <- FarmTrain.action(owner, action),

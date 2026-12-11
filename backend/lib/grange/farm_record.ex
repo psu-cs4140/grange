@@ -22,6 +22,7 @@ defmodule Grange.FarmRecord do
     field(:is_public, :boolean, default: false)
     field(:sign_text, :string, default: "")
     field(:visitor_edit, :boolean, default: false)
+    field(:greenhouse, :map, default: %{})
     field(:train_engine, :integer, default: 0)
     field(:train_carts, :map, default: %{})
     field(:train_cargo, :map, default: %{})
@@ -39,6 +40,7 @@ defmodule Grange.FarmRecord do
           storage: map(),
           sprinkler_count: non_neg_integer(),
           animals: %{optional(String.t()) => non_neg_integer()},
+          greenhouse: map(),
           land_level: non_neg_integer(),
           is_public: boolean(),
           sign_text: String.t(),

@@ -90,7 +90,7 @@ test("a catalyst transforms matching crops at dawn", async ({ page }) => {
 
 	await page.reload();
 	await waitForWorld(page);
-	await page.keyboard.press("9");
+	await page.keyboard.press("0");
 	const shard = page.locator('[data-item="sun-shard"]');
 	await expect(shard).toHaveCount(1);
 

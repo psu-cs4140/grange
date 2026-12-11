@@ -20,31 +20,23 @@ defmodule Grange.FarmStore do
     Crops,
     Farm,
     FarmAction,
-    FarmAnimal,
     FarmAnimals,
     FarmBootstrap,
     FarmBroadcast,
-    FarmCatalyst,
     FarmCatalysts,
-    FarmFence,
     FarmFences,
-    FarmGate,
     FarmGates,
-    FarmProp,
+    FarmGreenhouse,
     FarmProps,
     FarmRecord,
     FarmSettings,
-    FarmSprinkler,
     FarmSprinklers,
     FarmTick,
     FarmView,
     FieldWater,
     HarvestLuck,
     Inventory,
-    InventoryItem,
-    InventorySlot,
     Land,
-    PlayerItem,
     Repo,
     Tile
   }
@@ -57,6 +49,7 @@ defmodule Grange.FarmStore do
     end
 
     Inventory.ensure(owner)
+    FarmProps.ensure(owner)
     view(owner)
   end
 
@@ -66,7 +59,7 @@ defmodule Grange.FarmStore do
   def view(owner) do
     case Repo.get(FarmRecord, owner) do
       nil -> nil
-      farm -> FarmView.active(farm)
+      farm -> Map.put(FarmView.active(farm), :greenhouse, FarmGreenhouse.state(farm))
     end
   end
 
@@ -112,6 +105,13 @@ defmodule Grange.FarmStore do
   @spec prop_action(String.t(), map()) :: {:ok, map()} | {:error, String.t()}
   def prop_action(owner, action) do
     with {:ok, :ok} <- FarmProps.action(owner, action), do: refresh(owner)
+  end
+
+  @spec greenhouse_action(String.t(), map(), String.t()) :: {:ok, :ok} | {:error, String.t()}
+  def greenhouse_action(owner, action, actor) do
+    with {:ok, :ok} <- FarmGreenhouse.action(owner, actor, action),
+         {:ok, _} <- refresh(owner),
+         do: {:ok, :ok}
   end
 
   @doc "Broadcasts the farm and returns its refreshed view."
@@ -165,17 +165,17 @@ defmodule Grange.FarmStore do
     # Child tables first so foreign keys are satisfied, then the farms.
     [
       Tile,
-      BarnItem,
-      PlayerItem,
-      InventoryItem,
-      InventorySlot,
-      FarmCatalyst,
-      FarmFence,
-      FarmGate,
-      FarmSprinkler,
-      FarmProp,
+      Grange.BarnItem,
+      Grange.PlayerItem,
+      Grange.InventoryItem,
+      Grange.InventorySlot,
+      Grange.FarmCatalyst,
+      Grange.FarmFence,
+      Grange.FarmGate,
+      Grange.FarmSprinkler,
+      Grange.FarmProp,
       Grange.NpcQuestRecord,
-      FarmAnimal,
+      Grange.FarmAnimal,
       Grange.PlayerEffect,
       FarmRecord
     ]

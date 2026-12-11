@@ -156,6 +156,7 @@ export interface ActiveFarm {
 	prop_inventory: Record<string, number>;
 	/** Items stored in the barn's storage container. */
 	storage: Record<string, number>;
+	greenhouse?: GreenhouseState;
 	/** The owner's train upgrades and cargo carts. */
 	train?: TrainView;
 	/** The owner's brewery batch state. */
@@ -182,6 +183,21 @@ export interface SleepVoteResultPayload {
 	result: SleepVoteResult;
 	initiator: string;
 }
+
+export interface GreenhouseState {
+	input_item: string | null;
+	input_count: number;
+	output_item: string | null;
+	output_count: number;
+	growing_crop: string | null;
+	ready_at: number | null;
+	grow_ms: number | null;
+}
+
+export type GreenhouseAction =
+	| { kind: "insert_seed"; item: string; count?: number }
+	| { kind: "take_output" }
+	| { kind: "take_input" };
 
 export type FarmPropAction =
 	| { kind: "dig"; index: number }
