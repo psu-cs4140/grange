@@ -40,7 +40,7 @@ export const farmPlacementFootprints: Partial<Record<PropKey, PropFootprint>> =
 		"blue-flowers": { width: 0.25, depth: 18 },
 	};
 
-const marketplaceFootprints: Partial<
+export const marketplaceFootprints: Partial<
 	Record<MarketplacePropKey, PropFootprint>
 > = {
 	"seed-shop": { width: 0.9, depth: 115 },

@@ -1,5 +1,9 @@
 import { expect, type Page } from "@playwright/test";
-import { MARKETPLACE_TRAIN_DEPOT } from "../../src/world/marketplaceData";
+import {
+	MARKETPLACE_PLAYER_SPAWN,
+	MARKETPLACE_TRAIN_DEPOT,
+	MARKETPLACE_TRAIN_STOP,
+} from "../../src/world/marketplaceData";
 import type { WorldSceneName } from "../../src/world/WalkingScene";
 import { movePlayerNear } from "./farm";
 
@@ -23,6 +27,13 @@ const HOLD_REPEAT_MS = 250;
  * of extra walking can carry the player out of the prompt it just matched.
  */
 const POLL_MS = 40;
+
+/**
+ * World y of the marketplace shop lane (the upper horizontal path). Shops line
+ * its north side, so the helpers walk up to this lane and then travel east or
+ * west along it to each door.
+ */
+const SHOP_LANE_Y = 350;
 
 /** Asserts the world is showing `area`'s scene. */
 export async function expectArea(
@@ -180,17 +191,16 @@ export async function rideTrain(
 }
 
 /**
- * Walks from the marketplace spawn onto the shop lane, just north of the row
- * of shop fronts. The casino doorway is the only prompt on the climb, so it
- * anchors the height; the shop fronts dead-end both movements, so a short
- * extra hold cannot overshoot the lane.
+ * Walks from the marketplace spawn up the central vertical lane onto the shop
+ * lane, just north of the row of shop fronts. The walk is position-driven so it
+ * lands on the lane no matter the frame rate; each shop is then a straight
+ * east/west walk along the lane.
  */
 async function reachShopLane(page: Page): Promise<void> {
-	await walkUntilPrompt(page, ["w"], "enter the casino", TRAVEL_TIMEOUT);
-	// About the ground the old one-second hold covered at 2x walking (320px),
-	// now at 3x. The shop fronts dead-end the climb, so a little extra cannot
-	// overshoot the lane.
-	await holdKeys(page, ["w"], 700);
+	await movePlayerNear(page, MARKETPLACE_PLAYER_SPAWN.x, SHOP_LANE_Y, 24, {
+		reach: 24,
+		timeout: TRAVEL_TIMEOUT,
+	});
 }
 
 /**
@@ -233,12 +243,40 @@ export async function enterMarketplace(page: Page): Promise<void> {
 	await waitForTrainStop(page);
 }
 
+/**
+ * Walks from the marketplace spawn to the casino door: up the central lane to
+ * the shop lane, then west. Assumes the player is already in the marketplace.
+ */
+export async function walkToCasinoDoor(page: Page): Promise<void> {
+	await reachShopLane(page);
+	await walkUntilPrompt(page, ["a"], "enter the casino", TRAVEL_TIMEOUT);
+}
+
 /** Walks from the farm spawn through the marketplace and into the casino. */
 export async function walkToCasino(page: Page): Promise<void> {
 	await enterMarketplace(page);
-	await walkUntilPrompt(page, ["w"], "enter the casino", TRAVEL_TIMEOUT);
+	await walkToCasinoDoor(page);
 	await page.keyboard.press("e");
 	await expectArea(page, /^Casino map/);
+}
+
+/**
+ * Walks from anywhere on the marketplace back to the parked train: up the
+ * central lane to the shop lane, then straight down to the platform.
+ */
+export async function walkToMarketplaceTrain(page: Page): Promise<void> {
+	await reachShopLane(page);
+	await movePlayerNear(
+		page,
+		MARKETPLACE_TRAIN_STOP.x,
+		MARKETPLACE_TRAIN_STOP.y,
+		20,
+		{ reach: 20, timeout: TRAVEL_TIMEOUT },
+	);
+	await expect(page.getByTestId("travel-prompt")).toContainText(
+		"board the train",
+		{ timeout: TRAVEL_TIMEOUT },
+	);
 }
 
 /** Walks from the marketplace spawn to the hardware stall. */

@@ -11,7 +11,7 @@ import {
 	waitForHubPeer,
 	waitForHubPeerGone,
 	waitForWorld,
-	walkUntilPrompt,
+	walkToCasinoDoor,
 	worldPoint,
 	worldUrl,
 } from "./helpers";
@@ -68,7 +68,7 @@ test("players share the marketplace, the casino, and their own farms", async ({
 
 	// Bob leaves for the casino; he disappears from the marketplace.
 	await bob.bringToFront();
-	await walkUntilPrompt(bob, ["w"], "enter the casino");
+	await walkToCasinoDoor(bob);
 	await useDoor(bob);
 	await expectArea(bob, /^Casino map/, 10_000);
 
@@ -79,7 +79,7 @@ test("players share the marketplace, the casino, and their own farms", async ({
 
 	// Alice joins him and both are visible in the casino.
 	await alice.bringToFront();
-	await walkUntilPrompt(alice, ["w"], "enter the casino");
+	await walkToCasinoDoor(alice);
 	await useDoor(alice);
 	await expectArea(alice, /^Casino map/, 10_000);
 
