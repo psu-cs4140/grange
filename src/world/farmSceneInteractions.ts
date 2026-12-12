@@ -1,6 +1,9 @@
 import { freeSpaceFor } from "../inventory/inventorySpace";
 import { useInventoryStore } from "../inventory/inventoryStore";
+import { releaseLedAnimal } from "./animalPlacement";
 import { livestockProductAction } from "./livestockProductSocket";
+import { useLeadStore } from "./leadStore";
+import { TILE_SIZE } from "./mapData";
 import type * as ex from "excalibur";
 import type { AnimalLayer } from "./AnimalLayer";
 import { animalProducts, livestockProducts } from "./livestockProducts";
@@ -77,6 +80,8 @@ export function updateFarmInteractions(args: FarmInteractionArgs): void {
 	const animal = args.isOwner
 		? args.animals.nearbyReady(args.player.pos)
 		: undefined;
+	const led = args.isOwner ? useLeadStore.getState().animals : [];
+	const ledAnimal = led[0] ?? null;
 	args.travel.update(
 		args.player,
 		args.input,
@@ -104,6 +109,19 @@ export function updateFarmInteractions(args: FarmInteractionArgs): void {
 				: animal
 					? () => collectAnimalProduct(args, animal)
 					: undefined,
+		ledAnimal
+			? `Press R to release your ${ledAnimal} here`
+			: null,
+		ledAnimal
+			? () =>
+					releaseLedAnimal(
+						args.owner,
+						ledAnimal,
+						Math.floor(args.player.pos.x / TILE_SIZE),
+						Math.floor(args.player.pos.y / TILE_SIZE),
+						args.report,
+					)
+			: null,
 	);
 	if (gate && args.input.consumePress("KeyE")) {
 		toggleGate(args.owner, gate.gate, args.report);

@@ -5,6 +5,7 @@ import { farmerEmoteImage } from "./farmerEmotes";
 import { farmerImage } from "./farmerSprite";
 import {
 	animalAnimationResources,
+	leadAnimalResources,
 	livestockResources,
 } from "./livestockResources";
 import { marketplaceResources } from "./marketplaceResources";
@@ -45,6 +46,7 @@ const avatarAssets = [farmerImage, farmerEmoteImage];
 /** The marketplace reuses the meadow tilesheet and the animated train. */
 const marketplaceAssets = unique([
 	avatarAssets,
+	leadAnimalResources,
 	[
 		terrainImage,
 		trainImage,
@@ -58,9 +60,13 @@ const marketplaceAssets = unique([
 const sceneAssets: Record<WorldSceneName, ex.ImageSource[]> = {
 	"farm-map": farmAssets,
 	marketplace: marketplaceAssets,
-	casino: unique([avatarAssets, casinoResources]),
-	"livestock-market": unique([avatarAssets, livestockResources]),
-	bank: unique([avatarAssets, bankResources]),
+	casino: unique([avatarAssets, leadAnimalResources, casinoResources]),
+	"livestock-market": unique([
+		avatarAssets,
+		leadAnimalResources,
+		livestockResources,
+	]),
+	bank: unique([avatarAssets, leadAnimalResources, bankResources]),
 };
 
 const pendingScenes = new Map<WorldSceneName, Promise<void>>();

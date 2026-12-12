@@ -20,6 +20,7 @@ import type { AnimalPlacementPreview } from "./AnimalPlacementPreview";
 import type { AnimalLayer } from "./AnimalLayer";
 import { isAnimalId, pickupAnimal } from "./animalPlacement";
 import type { FarmPropLayer } from "./farmPropLayer";
+import { useLeadStore } from "./leadStore";
 import { withinInteractionRange } from "./interaction";
 import { actOnSprinkler, sprinklerNear } from "./sprinklerActions";
 import type { SprinklerPlacementPreview } from "./SprinklerPlacementPreview";
@@ -223,6 +224,10 @@ export class FarmToolInput {
 		if (item === "shovel" && clickedAnimal && this.host.canEdit()) {
 			if (useGameStore.getState().username !== this.host.owner) {
 				this.host.report("Only the farm owner can pick up animals.");
+				return;
+			}
+			if (useLeadStore.getState().full()) {
+				this.host.report("Your lead is full. Release or load one first.");
 				return;
 			}
 			pickupAnimal(this.host.owner, clickedAnimal.species, clickedAnimal.x, clickedAnimal.y, clickedAnimal.id,

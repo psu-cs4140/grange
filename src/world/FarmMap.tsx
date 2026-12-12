@@ -40,6 +40,7 @@ import {
 	useFarmObjectInventory,
 } from "./useFarmObjectInventory";
 import { useHouseMenu } from "./useHouseMenu";
+import { useLeadStore } from "./leadStore";
 import { useLivestockPurchase } from "./useLivestockPurchase";
 import { useNpcTrade } from "./useNpcTrade";
 import { useRealtor } from "./useRealtor";
@@ -108,6 +109,11 @@ export default function FarmMap() {
 	useFarmItemNotices(heldItem);
 
 	useFarmObjectInventory(farm, isOwner);
+
+	// Load the tab's persisted herd (leads survive a scene hop or reload).
+	useEffect(() => {
+		useLeadStore.getState().syncFor(username);
+	}, [username]);
 
 	// Keep the local inventory's produce in sync with the authoritative barn.
 	useBarnReconcile(farm?.barn ?? null, isOwner);

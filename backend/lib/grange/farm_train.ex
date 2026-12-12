@@ -19,6 +19,8 @@ defmodule Grange.FarmTrain do
   @capacities %{1 => 2, 2 => 3, 3 => 4}
   @engine_carts %{0 => 1, 1 => 2, 2 => 3, 3 => 4}
   @item_format ~r/^[a-z0-9_-]{1,32}$/
+  # Livestock cargo is mirrored into `farms.animals`; see `take_animal/3`.
+  @species ~w(cow hen sheep pig)
 
   @doc "The whole train view for a farm row."
   @spec view(FarmRecord.t()) :: map()
@@ -110,9 +112,9 @@ defmodule Grange.FarmTrain do
     carts = normalize_carts(farm.train_carts)
     cargo = normalize_cargo(farm.train_cargo)
 
-    case deposit(carts, cargo, item, count) do
-      {:ok, next} -> commit(farm, %{train_cargo: next})
-      {:error, reason} -> {:error, reason}
+    with {:ok, animals} <- take_animal(farm, item, count),
+         {:ok, next} <- deposit(carts, cargo, item, count) do
+      commit(farm, %{train_cargo: next, animals: animals})
     end
   end
 
@@ -129,11 +131,33 @@ defmodule Grange.FarmTrain do
   end
 
   defp move_out(farm, cargo, index, item, count) do
-    case withdraw(cargo, index, item, count) do
-      {:ok, next} -> commit(farm, %{train_cargo: next})
-      {:error, reason} -> {:error, reason}
+    with {:ok, next} <- withdraw(cargo, index, item, count),
+         {:ok, animals} <- give_animal(farm, item, count) do
+      commit(farm, %{train_cargo: next, animals: animals})
     end
   end
+
+  # Livestock rides the cargo as an item id, but its authoritative count lives
+  # in `farms.animals`. Loading a led animal takes it out of that map and
+  # unloading puts it back, so the two stores never double-count.
+  defp take_animal(farm, item, count) when item in @species do
+    held = Map.get(farm.animals || %{}, item, 0)
+
+    if held >= count do
+      {:ok, Map.put(farm.animals || %{}, item, held - count)}
+    else
+      {:error, "no #{item} to load"}
+    end
+  end
+
+  defp take_animal(farm, _item, _count), do: {:ok, farm.animals || %{}}
+
+  defp give_animal(farm, item, count) when item in @species do
+    held = Map.get(farm.animals || %{}, item, 0)
+    {:ok, Map.put(farm.animals || %{}, item, held + count)}
+  end
+
+  defp give_animal(farm, _item, _count), do: {:ok, farm.animals || %{}}
 
   # -- cargo rules ---------------------------------------------------------
 

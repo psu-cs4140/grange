@@ -1359,6 +1359,32 @@ applied to walking in both `WalkingScene` and `FarmMapScene`. Growth rewrites
 the owner's planted/watered tiles to `ready`; capital updates `users.balance`
 and returns it so the wallet can adopt the server value.
 
+### 8.14 Leading livestock to the train
+
+Livestock is no longer carried in the inventory grid. Buying at the livestock
+market still adds to `farms.animals`, but the animal must be led to the train
+before it can reach the farm:
+
+- Stand at a pen holding an un-led animal and press `E` to attach a **free**
+  lead; up to `LEAD_MAX` (4) animals follow the farmer in a line
+  (`src/world/leadStore.ts`, `src/world/leadFollowers.ts`). Leads persist per
+  tab in `sessionStorage`, so walking between scenes (or a reload) keeps the
+  herd together.
+- Shoveling a placed animal attaches it to the lead instead of the inventory.
+- Load a led animal into a cart from the cargo window's **Led animals** section
+  (`E` at either train while leading opens it). `Grange.FarmTrain` moves animal
+  cargo between `farms.train_cargo` and `farms.animals` in one transaction, so
+  the two stores never double-count, and loading requires the farm to own the
+  animal.
+- The train cannot be boarded while animals are still on the lead; load them
+  first.
+- Withdrawing an animal from a cart puts it back on the lead. On the owner's
+  farm, press `R` to release one animal onto the current tile
+  (`place_animal`), which moves it from `farms.animals` into a `farm_animals`
+  row.
+- Followers are client-local cosmetics: only the owner sees them in their own
+  world, and hub visitors never see another player's led animals.
+
 ### 8.13 Voice chat
 
 Voice is an opt-in WebRTC mesh in the two hubs and on farms. The game server
@@ -1973,6 +1999,9 @@ them silently as part of an unrelated change; mention them in the PR.
   rectangle), no marketplace cameo, and no per-crop partial hand-ins. His
   seed bundles are bought through `/api/inventory/buy`, so they share the
   market's stock cap and server pricing.
+- Led livestock is client-local: hub visitors never see another player's herd,
+  and abandoning a lead leaves the animal as a carried `farms.animals` count
+  that can only be led again at a livestock pen.
 - `User.createdAt` in `shared/auth.ts` does not match the server payload.
 - The economy trusts client-supplied deltas; it is a game, not a ledger.
 - Roulette and slots are entirely client-side; only the resulting wallet delta

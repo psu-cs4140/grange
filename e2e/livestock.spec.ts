@@ -36,8 +36,9 @@ test("enter the livestock market and buy a pig from its pen", async ({
 	await page.reload();
 	await waitForWorld(page);
 	await expect(page.getByTestId("farm-balance")).toContainText("5");
+	// Livestock is no longer an inventory stack: it waits at the pen to be led.
 	await page.getByTestId("open-inventory").click();
 	await expect(
 		page.getByTestId("inventory-panel").locator('[data-item="pig"]'),
-	).toHaveCount(1);
+	).toHaveCount(0);
 });

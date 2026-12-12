@@ -102,6 +102,43 @@ defmodule Grange.FarmTrainTest do
              })
   end
 
+  test "loading an animal moves it out of the farm count into the cargo" do
+    FarmStore.ensure("Alice")
+    set_farm!("Alice", animals: %{"cow" => 2})
+
+    assert {:ok, :ok} =
+             FarmTrain.action("Alice", %{"kind" => "deposit", "item" => "cow", "count" => 1})
+
+    assert hd(train("Alice").carts).cargo == %{"cow" => 1}
+    assert FarmStore.view("Alice").animals["cow"] == 1
+  end
+
+  test "cannot load an animal the farm does not own" do
+    FarmStore.ensure("Alice")
+
+    assert {:error, "no cow to load"} =
+             FarmTrain.action("Alice", %{"kind" => "deposit", "item" => "cow", "count" => 1})
+
+    assert hd(train("Alice").carts).cargo == %{}
+  end
+
+  test "unloading an animal puts it back into the farm count" do
+    FarmStore.ensure("Alice")
+    set_farm!("Alice", animals: %{"cow" => 1})
+    FarmTrain.action("Alice", %{"kind" => "deposit", "item" => "cow", "count" => 1})
+
+    assert {:ok, :ok} =
+             FarmTrain.action("Alice", %{
+               "kind" => "withdraw",
+               "item" => "cow",
+               "count" => 1,
+               "cart" => 1
+             })
+
+    assert hd(train("Alice").carts).cargo == %{}
+    assert FarmStore.view("Alice").animals["cow"] == 1
+  end
+
   test "invalid cargo actions are rejected" do
     FarmStore.ensure("Alice")
 

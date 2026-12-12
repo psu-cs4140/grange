@@ -235,8 +235,11 @@ test("selling a harvested tomato credits the wallet", async ({ page }) => {
 	}).toPass({ timeout: 30_000 });
 	await page.keyboard.press("4");
 	await pressSpaceUntil(page, async () => {
+		// Give the harvest ack a wide window before retrying Space: tomatoes
+		// regrow in ~100ms under the e2e clock, so a premature retry would pick
+		// a second one and break the single-tomato sale below.
 		await expect(page.getByTestId("farm-tomatoes")).toContainText("1", {
-			timeout: 800,
+			timeout: 5_000,
 		});
 	});
 	// The harvest lands in the first free hotbar slot after the tools.
