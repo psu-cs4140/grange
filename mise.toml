@@ -1,6 +1,6 @@
 [tools]
 nodejs = "24"
-pnpm = "latest"
+pnpm = "12.26"
 erlang = "latest"
 elixir = "latest"
 

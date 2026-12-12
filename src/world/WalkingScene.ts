@@ -35,12 +35,14 @@ import { ensureSceneResources } from "./worldAssets";
 
 export type WorldArea =
 	| "Farm"
+	| "Corn Maze"
 	| "Marketplace"
 	| "Casino"
 	| "Livestock Market"
 	| "Bank";
 export type WorldSceneName =
 	| "farm-map"
+	| "corn-maze"
 	| "marketplace"
 	| "casino"
 	| "livestock-market"

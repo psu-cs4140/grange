@@ -25,15 +25,27 @@ export function LightingOverlay({
 		if (!engine || !canvas) return;
 		const layer = new LightingLayer(canvas, {
 			resolution: { width: MAP_WIDTH, height: MAP_HEIGHT },
+			getResolution: () => ({
+				width: engine.drawWidth || MAP_WIDTH,
+				height: engine.drawHeight || MAP_HEIGHT,
+			}),
 			getGameCanvas: () => gameCanvasRef.current,
 			getTime: () => useGameStore.getState().worldTime,
 			getCamera: () => {
 				const camera = engine.currentScene?.camera;
 				if (!camera) return null;
-				return { x: camera.drawPos.x, y: camera.drawPos.y, zoom: camera.zoom };
+				const zoom = camera.zoom || 1;
+				const w = (engine.drawWidth || MAP_WIDTH) / zoom;
+				const h = (engine.drawHeight || MAP_HEIGHT) / zoom;
+				return {
+					x: camera.pos.x - w / 2,
+					y: camera.pos.y - h / 2,
+					zoom,
+				};
 			},
 			getLightSources: () =>
 				getLightSources(area, useGameStore.getState().activeFarm),
+			isCaveDarkness: () => area === "Corn Maze",
 		});
 		layer.start();
 		return () => layer.stop();

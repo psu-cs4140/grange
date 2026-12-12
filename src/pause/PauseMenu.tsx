@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { dayPhaseNow } from "../../shared/mechanics";
 import { logout } from "../auth";
-import { emitSleep } from "../socket";
+import { emitSkipToNight, emitSleep } from "../socket";
 import { useGameStore } from "../store";
 import {
 	disableVoice,
@@ -51,6 +51,22 @@ export function PauseMenu() {
 					? "You slept through the night."
 					: "Sleep vote started.",
 			);
+		});
+	}
+
+	function requestSkipToNight() {
+		const owner = activeFarm?.owner;
+		if (!owner) {
+			setSleepNote("Visit a farm to skip to night.");
+			return;
+		}
+		setSleepNote(null);
+		emitSkipToNight(owner, (res) => {
+			if (!res.ok) {
+				setSleepNote(res.error ?? "Could not skip to night.");
+				return;
+			}
+			setSleepNote("Fast-forwarded to night.");
 		});
 	}
 
@@ -184,6 +200,15 @@ export function PauseMenu() {
 						onClick={requestSleep}
 					>
 						{isNight ? "Sleep Until Morning" : "Sleep (only at night)"}
+					</button>
+					<button
+						type="button"
+						data-testid="pause-skip-night"
+						className="pause-button"
+						disabled={isNight}
+						onClick={requestSkipToNight}
+					>
+						{isNight ? "Skip to Night (only in day)" : "Skip to Night"}
 					</button>
 					<button
 						type="button"

@@ -40,7 +40,7 @@ import {
 	syncFarmLayers,
 } from "./farmSceneSetup";
 import { FarmTileSync } from "./farmSceneTiles";
-import { buildTerrain } from "./farmTerrain";
+import { addFarmBridge, buildTerrain, crossFarmBridgeIfReady } from "./farmTerrain";
 import { FarmToolInput } from "./farmToolInput";
 import { selectedFarmItem } from "./fenceActions";
 import { FenceLayer } from "./fenceRendering";
@@ -65,6 +65,7 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 	private sheet!: ex.SpriteSheet;
 	private terrain!: ex.TileMap;
 	private tileSync!: FarmTileSync;
+	private travelingToMaze = false;
 	private readonly crops = new CropLayer(this);
 	private readonly sweepFx = new SweepFx(this);
 	private readonly combo = new ComboController();
@@ -130,6 +131,7 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 		this.sheet = terrain.sheet;
 		this.terrain = terrain.tileMap;
 		this.add(this.terrain);
+		addFarmBridge(this);
 
 		this.tileSync = new FarmTileSync({ terrain: this.terrain, sheet: this.sheet, crops: this.crops });
 
@@ -199,6 +201,7 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 		if (this.deactivated) this.inputManager = new InputManager();
 		this.deactivated = false;
 		this.paused = false;
+		this.travelingToMaze = false;
 		this.frameClock.reset();
 		this.travel.activate();
 		if (context.data?.spawn) {
@@ -216,9 +219,7 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 		const step = this.frameClock.step();
 		if (this.emotes.handle(this.inputManager)) return;
 		const blocked = isInventoryBlockingInput() || isChatComposing();
-		clearStalePlacements(
-			selectedFarmItem(), blocked, this.placement, this.fencePlacement, this.sprinklerPlacement, this.animalPlacement,
-		);
+		clearStalePlacements(selectedFarmItem(), blocked, this.placement, this.fencePlacement, this.sprinklerPlacement, this.animalPlacement);
 		const farm = useGameStore.getState().activeFarm;
 		this.train.setVisible(farm?.has_train !== false);
 		this.train.update(step);
@@ -247,6 +248,11 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 
 		this.emotes.cancelOnAction(this.inputManager);
 		moveFarmPlayer(this.player, this.camera, engine, this.riding, this.inputManager.getMovementVector(), step, this.combo.moveSpeed * playerSpeedMultiplier(), farm?.land_level ?? 0, this.hud.landBorderHint, (pos) => this.hud.trackPlayer(pos));
+
+		if (!this.travelingToMaze && crossFarmBridgeIfReady(this.player, this.inputManager, engine)) {
+			this.travelingToMaze = true;
+			return;
+		}
 
 		this.rider.update();
 

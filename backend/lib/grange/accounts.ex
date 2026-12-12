@@ -160,6 +160,16 @@ defmodule Grange.Accounts do
 
   def admin?(_user_id), do: false
 
+  @doc "Marks the corn maze treasure chest as claimed for `user_id`."
+  @spec claim_maze_chest(String.t()) :: :ok | {:error, :already_claimed}
+  def claim_maze_chest(user_id) when is_binary(user_id) do
+    {count, _} =
+      from(u in User, where: u.id == ^user_id and u.maze_chest_claimed == false)
+      |> Repo.update_all(set: [maze_chest_claimed: true])
+
+    if count == 1, do: :ok, else: {:error, :already_claimed}
+  end
+
   @spec reset() :: :ok
   def reset do
     Repo.delete_all(AuthToken)

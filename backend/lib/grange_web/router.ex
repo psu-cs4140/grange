@@ -41,6 +41,7 @@ defmodule GrangeWeb.Router do
     get("/inventory", InventoryController, :index)
     put("/inventory", InventoryController, :replace)
     post("/inventory/buy", InventoryController, :buy)
+    post("/inventory/claim-maze-chest", InventoryController, :claim_maze_chest)
     post("/admin/item", InventoryController, :admin_grant)
 
     post("/hardware/buy", HardwareController, :buy)

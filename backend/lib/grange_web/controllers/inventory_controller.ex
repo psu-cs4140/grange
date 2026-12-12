@@ -76,6 +76,27 @@ defmodule GrangeWeb.InventoryController do
     end
   end
 
+  @doc "Claims the one-time bamboo fishing pole reward from the corn maze chest."
+  def claim_maze_chest(conn, _params) do
+    case current_user(conn) do
+      nil ->
+        unauthorized(conn)
+
+      user ->
+        case Accounts.claim_maze_chest(user.id) do
+          :ok ->
+            FarmStore.ensure(user.username)
+            PlayerItems.add(user.username, "bamboo", 1)
+            json(conn, %{ok: true, item: "bamboo"})
+
+          {:error, :already_claimed} ->
+            conn
+            |> put_status(:conflict)
+            |> json(%{ok: false, error: "You already claimed the fishing pole."})
+        end
+    end
+  end
+
   defp save_layout(conn, user, slots) when is_list(slots) do
     case Inventory.save_layout(user.username, slots) do
       {:ok, saved} ->

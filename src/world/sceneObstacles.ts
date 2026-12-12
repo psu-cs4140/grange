@@ -2,6 +2,7 @@ import type { FenceGate } from "../../shared/types";
 import { type CasinoAssetKey, casinoProps } from "./casinoData";
 import { fenceObstacles, type FenceCoord } from "./fenceData";
 import {
+	BRIDGE_COLUMN,
 	farmBounds,
 	MAP_HEIGHT,
 	MAP_WIDTH,
@@ -97,12 +98,18 @@ function rebuildFarmObstacles(): void {
 		top: 11 * TILE_SIZE - 36,
 		bottom: MAP_HEIGHT,
 	};
+	const bridgeGapLeft = BRIDGE_COLUMN * TILE_SIZE + 8;
+	const bridgeGapRight = (BRIDGE_COLUMN + 1) * TILE_SIZE - 8;
+	const waterWalkable = [
+		{ ...water, right: bridgeGapLeft },
+		{ ...water, left: bridgeGapRight },
+	];
 	farmWalkObstacles.splice(
 		0,
 		Infinity,
 		...propObstacles(currentFarmProps, farmFootprints),
 		...fenceObstacles(currentFarmFences, currentFarmGates),
-		water,
+		...waterWalkable,
 	);
 	farmPlacementObstacles.splice(
 		0,

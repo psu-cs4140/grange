@@ -38,4 +38,13 @@ defmodule Grange.DayNight do
   def skip_to_day(cycle_time_ms) when is_integer(cycle_time_ms) do
     if phase(cycle_time_ms) == :night, do: 0, else: normalize(cycle_time_ms)
   end
+
+  @doc """
+  The cycle time to use after skipping to night. Daytime jumps to the start
+  of night; nighttime is left untouched.
+  """
+  @spec skip_to_night(integer()) :: non_neg_integer()
+  def skip_to_night(cycle_time_ms) when is_integer(cycle_time_ms) do
+    if phase(cycle_time_ms) == :day, do: @day_ms, else: normalize(cycle_time_ms)
+  end
 end

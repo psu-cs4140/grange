@@ -29,4 +29,11 @@ defmodule Grange.DayNightTest do
     assert DayNight.skip_to_day(DayNight.day_ms()) == 0
     assert DayNight.skip_to_day(DayNight.cycle_ms() - 1) == 0
   end
+
+  test "skip_to_night only skips days" do
+    assert DayNight.skip_to_night(0) == DayNight.day_ms()
+    assert DayNight.skip_to_night(1_000) == DayNight.day_ms()
+    assert DayNight.skip_to_night(DayNight.day_ms()) == DayNight.day_ms()
+    assert DayNight.skip_to_night(DayNight.cycle_ms() - 1) == DayNight.cycle_ms() - 1
+  end
 end

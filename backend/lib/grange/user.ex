@@ -17,6 +17,7 @@ defmodule Grange.User do
     field(:bank_interest_at, :integer)
     field(:email_verified_at, :utc_datetime_usec)
     field(:is_admin, :boolean, default: false)
+    field(:maze_chest_claimed, :boolean, default: false)
     timestamps(type: :utc_datetime_usec, updated_at: false)
   end
 
@@ -30,7 +31,8 @@ defmodule Grange.User do
           bank_balance: non_neg_integer(),
           bank_interest_at: integer() | nil,
           email_verified_at: DateTime.t() | nil,
-          is_admin: boolean()
+          is_admin: boolean(),
+          maze_chest_claimed: boolean()
         }
 
   @doc "Builds a new (unsaved) user with a generated id and opening balance."
@@ -77,7 +79,8 @@ defimpl Jason.Encoder, for: Grange.User do
         balance: user.balance,
         bank_balance: user.bank_balance,
         emailVerifiedAt: iso8601(user.email_verified_at),
-        is_admin: user.is_admin
+        is_admin: user.is_admin,
+        mazeChestClaimed: user.maze_chest_claimed
       },
       opts
     )

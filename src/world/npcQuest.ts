@@ -115,8 +115,9 @@ export function npcDialogue(stage: NpcStage): string {
 		case "casino_directed":
 			return "Head into the Casino up north. There's someone you ought to meet!";
 		case "poker_won":
-		case "unlocked":
 			return "That steam train is looking mighty fine on your farm, partner!";
+		case "unlocked":
+			return "That steam train is looking mighty fine on your farm, partner! By the way, I've been growing a corn maze across the bridge — check it out at night, you might find something of value at the end!";
 	}
 }
 

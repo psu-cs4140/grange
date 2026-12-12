@@ -219,8 +219,7 @@ defmodule Grange.Inventory do
       %{area: "hotbar", slot: 0, item: "hoe", count: 1},
       %{area: "hotbar", slot: 2, item: "watering-can", count: 1},
       %{area: "hotbar", slot: 3, item: "scythe", count: 1},
-      %{area: "hotbar", slot: 6, item: "shovel", count: 1},
-      %{area: "hotbar", slot: 7, item: "bamboo", count: 1}
+      %{area: "hotbar", slot: 6, item: "shovel", count: 1}
     ]
     |> add_if_positive("hotbar", 5, "fence", fence)
     |> add_if_positive("hotbar", 4, "gate", gate)

@@ -63,10 +63,12 @@ export interface CameraView {
 
 export interface LightingLayerOptions {
 	resolution: { width: number; height: number };
+	getResolution?: () => { width: number; height: number };
 	getGameCanvas: () => HTMLCanvasElement | null;
 	getTime: () => WorldTime | null;
 	getCamera: () => CameraView | null;
 	getLightSources: () => LightSource[];
+	isCaveDarkness?: () => boolean;
 }
 
 /**
@@ -110,17 +112,24 @@ export class LightingLayer {
 		const { width, height } = this.canvas;
 		ctx.clearRect(0, 0, width, height);
 
-		const time = this.options.getTime();
-		if (!time) return;
-		const blend = blendFor(cycleTimeNow(time));
-		if (blend.opacity <= 0.004) return;
+		const cave = this.options.isCaveDarkness?.() ?? false;
+		if (cave) {
+			ctx.globalCompositeOperation = "source-over";
+			ctx.fillStyle = "rgb(0, 0, 0)";
+			ctx.fillRect(0, 0, width, height);
+		} else {
+			const time = this.options.getTime();
+			if (!time) return;
+			const blend = blendFor(cycleTimeNow(time));
+			if (blend.opacity <= 0.004) return;
 
-		const [r, g, b] = blend.color;
-		ctx.globalCompositeOperation = "multiply";
-		ctx.globalAlpha = blend.opacity;
-		ctx.fillStyle = `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
-		ctx.fillRect(0, 0, width, height);
-		ctx.globalAlpha = 1;
+			const [r, g, b] = blend.color;
+			ctx.globalCompositeOperation = "multiply";
+			ctx.globalAlpha = blend.opacity;
+			ctx.fillStyle = `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
+			ctx.fillRect(0, 0, width, height);
+			ctx.globalAlpha = 1;
+		}
 
 		const camera = this.options.getCamera();
 		if (!camera) {
@@ -128,8 +137,9 @@ export class LightingLayer {
 			return;
 		}
 
-		const sx = width / this.options.resolution.width;
-		const sy = height / this.options.resolution.height;
+		const res = this.options.getResolution?.() ?? this.options.resolution;
+		const sx = width / res.width;
+		const sy = height / res.height;
 		const scale = Math.min(sx, sy);
 		const zoom = camera.zoom || 1;
 
@@ -146,7 +156,7 @@ export class LightingLayer {
 				continue;
 			}
 			this.punch(ctx, px, py, radius);
-			this.glow(ctx, px, py, radius);
+			if (!cave) this.glow(ctx, px, py, radius);
 		}
 
 		ctx.globalCompositeOperation = "source-over";

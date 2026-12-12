@@ -10,10 +10,12 @@ import type { BankDesk } from "./BankScene";
 import { BankScene } from "./BankScene";
 import type { CasinoOverlay } from "./CasinoOverlays";
 import { CasinoScene } from "./CasinoScene";
+import { CornMazeScene } from "./CornMazeScene";
 import { FarmMapScene } from "./FarmMapScene";
 import type { FarmHudSnapshot } from "./farmHud";
 import { LivestockMarketScene } from "./LivestockMarketScene";
 import type { AnimalId } from "./livestockData";
+import { useMazeChestStore } from "./mazeChestStore";
 import { MarketplaceScene } from "./MarketplaceScene";
 import { FARM_TRAIN_ARRIVAL_SPAWN, MAP_HEIGHT, MAP_WIDTH } from "./mapData";
 import type { MarketId } from "./marketData";
@@ -186,6 +188,16 @@ export function useWorldEngine(
 		);
 		casinoRef.current = casino;
 		engine.addScene("casino", casino);
+
+		const cornMaze = new CornMazeScene(
+			optionsRef.current.setTravelPrompt,
+			optionsRef.current.setArea,
+			() => {
+				cornMaze.setPaused(true);
+				useMazeChestStore.getState().openChest(() => cornMaze.setPaused(false));
+			},
+		);
+		engine.addScene("corn-maze", cornMaze);
 
 		// Boot only the first scene's artwork: a farm visit does not wait for
 		// the casino, and a deep-linked hub does not wait for the crops. The

@@ -26,6 +26,10 @@ defmodule Grange.WorldClock do
   @spec skip_to_day() :: map()
   def skip_to_day, do: GenServer.call(__MODULE__, :skip_to_day)
 
+  @doc "Skips the rest of the day to nightfall. Returns the new snapshot."
+  @spec skip_to_night() :: map()
+  def skip_to_night, do: GenServer.call(__MODULE__, :skip_to_night)
+
   @impl true
   def init(opts) do
     state = %{
@@ -45,6 +49,12 @@ defmodule Grange.WorldClock do
 
   def handle_call(:skip_to_day, _from, state) do
     next = %{state | base: 0, started_at: System.system_time(:millisecond)}
+    broadcast(next)
+    {:reply, payload(next), next}
+  end
+
+  def handle_call(:skip_to_night, _from, state) do
+    next = %{state | base: DayNight.day_ms(), started_at: System.system_time(:millisecond)}
     broadcast(next)
     {:reply, payload(next), next}
   end

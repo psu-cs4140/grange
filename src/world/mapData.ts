@@ -240,6 +240,15 @@ export function terrainAt(column: number, row: number): TerrainKey {
 /** The water occupies the bottom row; players fish from the shore above it. */
 export const WATER_TOP = 11 * TILE_SIZE;
 
+/** Column of the wooden bridge crossing the farm's bottom water row. */
+export const BRIDGE_COLUMN = 3;
+
+/** Where the player returns on the farm after walking back out of the corn maze. */
+export const BRIDGE_RETURN_SPAWN = {
+	x: BRIDGE_COLUMN * TILE_SIZE + TILE_SIZE / 2,
+	y: 10 * TILE_SIZE - 16,
+} as const;
+
 /** How close (world pixels) a player's feet must be to the water to fish. */
 export const FISHING_REACH = 56;
 

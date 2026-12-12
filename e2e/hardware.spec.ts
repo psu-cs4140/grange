@@ -80,7 +80,7 @@ test("a sprinkler placed on tilled soil waters its 2x2", async ({ page }) => {
 	await expect(sprinklerSlot).toHaveAttribute("data-count", "1");
 
 	// Select the sprinkler and drop it on the corner that covers the tilled tile.
-	await page.keyboard.press("9");
+	await sprinklerSlot.click();
 	const corner = await worldPoint(page, 9 * TILE_SIZE, 9 * TILE_SIZE);
 	await page.mouse.move(corner.x, corner.y);
 	await page.mouse.down();

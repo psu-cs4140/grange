@@ -1,4 +1,5 @@
 import type { ActiveFarm } from "../../shared/types";
+import { getCornMazePlayerPos } from "./cornMazeData";
 import { TILE_SIZE } from "./mapData";
 import type { WorldArea } from "./WalkingScene";
 
@@ -46,6 +47,10 @@ export function getLightSources(
 ): LightSource[] {
 	if (area === "Farm") {
 		return [...FARM_LIGHT_SOURCES, ...cropLightSources(farm)];
+	}
+	if (area === "Corn Maze") {
+		const pos = getCornMazePlayerPos();
+		return [{ x: pos.x, y: pos.y - 24, radius: 140 }];
 	}
 	if (area === "Marketplace") return MARKETPLACE_LIGHT_SOURCES;
 	return [];

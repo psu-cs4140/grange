@@ -1,5 +1,6 @@
 import type { ActiveFarm } from "../../shared/types";
 import { FarmSign, type useFarmSign } from "./FarmSign";
+import { MazeChestModal } from "./MazeChestModal";
 import { SleepVoteToast } from "./SleepVoteToast";
 import { VoiceHud } from "./voice/VoiceHud";
 import { WorldClock } from "./WorldClock";
@@ -18,6 +19,7 @@ export function WorldOverlays({
 		<>
 			<WorldClock />
 			<SleepVoteToast />
+			<MazeChestModal />
 			<VoiceHud />
 			{farm && sign.owner === farm.owner && (
 				<FarmSign

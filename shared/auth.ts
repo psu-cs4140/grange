@@ -8,6 +8,7 @@ export interface User {
 	emailVerifiedAt: string | null;
 	/** Admins get every item and effectively unlimited money. Dev-only flag. */
 	is_admin: boolean;
+	mazeChestClaimed?: boolean;
 }
 
 export type AuthUser = Omit<User, "passwordHash">;

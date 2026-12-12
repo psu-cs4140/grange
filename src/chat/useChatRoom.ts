@@ -10,7 +10,7 @@ import { enterTownChat, leaveTownChat } from "./chatClient";
  */
 export function useChatRoom(area: WorldArea): void {
 	useEffect(() => {
-		if (area === "Farm") leaveTownChat();
+		if (area === "Farm" || area === "Corn Maze") leaveTownChat();
 		else enterTownChat();
 	}, [area]);
 

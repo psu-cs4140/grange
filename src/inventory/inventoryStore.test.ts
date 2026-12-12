@@ -33,7 +33,7 @@ describe("inventory slots", () => {
 		expect(hotbar[4]).toMatchObject({ itemId: "gate", count: 2 });
 		expect(hotbar[5]).toMatchObject({ itemId: "fence", count: 20 });
 		expect(hotbar[6]).toMatchObject({ itemId: "shovel", count: 1 });
-		expect(hotbar[7]).toMatchObject({ itemId: "bamboo", count: 1 });
+		expect(hotbar[7]).toEqual({ itemId: null, count: 0 });
 		expect(useInventoryStore.getState().inventoryHydrated).toBe(false);
 	});
 
