@@ -13,6 +13,7 @@ import "../inventory/inventory.css";
 import { useInventoryStore } from "../inventory/inventoryStore";
 import { useInventoryKeys } from "../inventory/useInventoryKeys";
 import { useInventoryPersistence } from "../inventory/useInventoryPersistence";
+import { SplitStackDialog } from "../inventory/SplitStackDialog";
 import type { BankScene } from "./BankScene";
 import { BreweryPanel } from "./BreweryPanel";
 import type { CasinoScene } from "./CasinoScene";
@@ -271,6 +272,7 @@ export default function FarmMap() {
 			)}
 			<ComboCounter />
 			<InventoryPanel />
+			<SplitStackDialog />
 			<WorldOverlays farm={farm} sign={sign} isOwner={isOwner} />
 			{paused && <PauseMenu />}
 			<FarmMapOverlays
