@@ -7,7 +7,9 @@ import {
 	SLOT_DRAG_TYPE,
 } from "./dragTypes";
 import { catalystForItem } from "../../shared/crops";
+import { potionForItem } from "../../shared/potions";
 import { activateCatalyst } from "./catalystUse";
+import { activatePotion } from "./potionUse";
 import {
 	useInventoryStore,
 	type SlotArea,
@@ -88,9 +90,14 @@ export function InventorySlot({
 
 	function onContextMenu(e: React.MouseEvent) {
 		e.preventDefault();
-		// Catalysts are consumables; a right-click uses one instead of splitting.
+		// Catalysts and potions are consumables; a right-click uses one instead
+		// of splitting.
 		if (slot.itemId && catalystForItem(slot.itemId)) {
 			activateCatalyst(slot.itemId);
+			return;
+		}
+		if (slot.itemId && potionForItem(slot.itemId)) {
+			activatePotion(slot.itemId);
 			return;
 		}
 		// Right-click a stackable slot to split half into the first empty

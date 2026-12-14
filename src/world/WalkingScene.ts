@@ -1,6 +1,7 @@
 import * as ex from "excalibur";
 import type { HubArea } from "../../shared/types";
 import { isChatComposing } from "../chat/chatStore";
+import { playerSpeedMultiplier } from "../effects/playerEffects";
 import {
 	isInventoryBlockingInput,
 	useInventoryStore,
@@ -256,7 +257,7 @@ export abstract class WalkingScene extends ex.Scene<SceneActivationData> {
 		updateWalkingPlayer(
 			this.player,
 			direction,
-			this.playerSpeed,
+			this.playerSpeed * playerSpeedMultiplier(),
 			step,
 			this.options.obstacles,
 			this.options.worldWidth,

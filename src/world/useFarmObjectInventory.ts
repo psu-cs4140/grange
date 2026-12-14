@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useInventoryStore } from "../inventory/inventoryStore";
 import type { ActiveFarm } from "../../shared/types";
 import { catalystForItem } from "../../shared/crops";
+import { potionForItem } from "../../shared/potions";
 import { useNotificationStore } from "../notifications/notificationStore";
 import { livestockPens } from "./livestockData";
 import { isAnimalId } from "./animalPlacement";
@@ -83,6 +84,11 @@ export function useFarmItemNotices(heldItem: string | null): void {
 		if (heldItem && catalystForItem(heldItem))
 			pushNotice(
 				"Catalyst: right-click the stack or click the world to use it. It works at dawn.",
+				"system",
+			);
+		if (heldItem && potionForItem(heldItem))
+			pushNotice(
+				"Potion: right-click the stack or click the world to drink it.",
 				"system",
 			);
 		if (heldItem && MOVABLE_PROP_ASSETS.some((asset) => asset === heldItem))

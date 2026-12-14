@@ -98,9 +98,19 @@ export interface BreweryStatus {
 }
 
 export type BreweryAction =
-	| { kind: "insert"; item: string }
+	| { kind: "insert"; item: string; count?: number }
 	| { kind: "remove" }
 	| { kind: "start" };
+
+/** Permanent, owner-only potion bonuses mirrored from `player_effects`. */
+export interface PlayerEffects {
+	/** Luck Potion points: fishing, bonus produce, and rare seeds. */
+	luck: number;
+	/** Speed Potion stacks, 0..4. */
+	speed: number;
+	/** Derived walking-speed percentage, 0..20. */
+	speed_percent: number;
+}
 
 /** The full field and barn inventory for one farm. */
 export interface ActiveFarm {
@@ -142,6 +152,10 @@ export interface ActiveFarm {
 		x: number;
 		y: number;
 		carried: boolean;
+		/** True while the prop sits in the barn's storage container. */
+		stored: boolean;
+		/** True once a decoration has been sold back to the market. */
+		sold: boolean;
 	}>;
 	prop_inventory: Record<string, number>;
 	/** Items stored in the barn's storage container. */

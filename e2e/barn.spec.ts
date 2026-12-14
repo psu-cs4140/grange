@@ -226,3 +226,43 @@ test("deposited produce is not mirrored back into the inventory", async ({
 		"5",
 	);
 });
+
+test("a dragged stack lands in the storage slot it is dropped on", async ({
+	page,
+}) => {
+	await registerFast(page, uniqueName("Dropper"));
+	await openBarn(page);
+
+	// Drag the seed bag onto the sixth storage slot, not the first.
+	await page
+		.getByTestId("barn-player-hotbar")
+		.getByTestId("slot-hotbar-1")
+		.dragTo(page.getByTestId("barn-slot-5"));
+	await expect(page.getByTestId("barn-slot-5")).toHaveAttribute(
+		"data-item",
+		"seed-bag",
+	);
+	await expect(page.getByTestId("barn-slot-0")).toHaveAttribute("data-item", "");
+});
+
+test("a withdrawn stack lands in the inventory slot it is dropped on", async ({
+	page,
+}) => {
+	await registerFast(page, uniqueName("Dropper"));
+	await openBarn(page);
+	await page
+		.getByTestId("barn-player-hotbar")
+		.getByTestId("slot-hotbar-1")
+		.click({ modifiers: ["Shift"] });
+	await expect(page.getByTestId("barn-slot-0")).toHaveAttribute(
+		"data-item",
+		"seed-bag",
+	);
+
+	// Drag it back out onto a specific grid slot.
+	const target = page
+		.getByTestId("barn-player-grid")
+		.getByTestId("slot-grid-3");
+	await page.getByTestId("barn-slot-0").dragTo(target);
+	await expect(target).toHaveAttribute("data-item", "seed-bag");
+});

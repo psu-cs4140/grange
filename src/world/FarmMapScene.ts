@@ -2,6 +2,7 @@ import * as ex from "excalibur";
 import type { FarmToolId } from "../../shared/farm";
 import type { ActiveFarm } from "../../shared/types";
 import { isChatComposing } from "../chat/chatStore";
+import { playerSpeedMultiplier } from "../effects/playerEffects";
 import { isEmoteWheelOpen } from "../emotes/emoteStore";
 import { isInventoryBlockingInput } from "../inventory/inventoryStore";
 import { farmToolForItem } from "../inventory/items";
@@ -107,9 +108,7 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 		private readonly onOpenSignTravel?: () => void,
 	) {
 		super();
-		this.fishing = new FarmFishing(isOwner, onFish, (prompt) =>
-			onPromptChange(prompt),
-		);
+		this.fishing = new FarmFishing(isOwner, onFish, onPromptChange);
 		this.travel = new FarmTravel(
 			(p) => this.fishing.setTravelPrompt(p),
 			onAreaChange,
@@ -246,11 +245,7 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 		}
 
 		this.emotes.cancelOnAction(this.inputManager);
-		moveFarmPlayer(
-			this.player, this.camera, engine, this.riding,
-			this.inputManager.getMovementVector(), step, this.combo.moveSpeed,
-			farm?.land_level ?? 0, this.hud.landBorderHint, (pos) => this.hud.trackPlayer(pos),
-		);
+		moveFarmPlayer(this.player, this.camera, engine, this.riding, this.inputManager.getMovementVector(), step, this.combo.moveSpeed * playerSpeedMultiplier(), farm?.land_level ?? 0, this.hud.landBorderHint, (pos) => this.hud.trackPlayer(pos));
 
 		this.rider.update();
 
@@ -292,8 +287,8 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 
 	/** Freezes the scene while the fishing overlay is open. */
 	setOverlayPaused(paused: boolean): void {
-		this.paused = paused; this.fishing.setPaused(paused);
-		pauseFarmScene(this.inputManager, this.player, paused);
+		this.fishing.setPaused(paused);
+		this.setMenuPaused(paused);
 	}
 
 	/** Freezes movement while a farmhouse, brewery, or train-menu overlay is open. */

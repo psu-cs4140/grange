@@ -18,7 +18,7 @@ defmodule Grange.BarnStorage do
 
   @max_per_item 999
   @max_distinct 24
-  @item_format ~r/^[a-z0-9-]{1,32}$/
+  @item_format ~r/^[a-z0-9_-]{1,32}$/
 
   @type storage :: %{optional(String.t()) => pos_integer()}
 

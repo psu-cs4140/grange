@@ -11,6 +11,7 @@ defmodule GrangeWeb.LobbyChannel do
 
   alias Grange.Accounts
   alias Grange.FarmStore
+  alias Grange.PlayerEffects
   alias Grange.PlayerItems
 
   @impl true
@@ -23,6 +24,7 @@ defmodule GrangeWeb.LobbyChannel do
        players: players(),
        farms: FarmStore.summaries(),
        items: items(socket),
+       effects: effects(socket),
        time: Grange.WorldClock.snapshot()
      }, socket}
   end
@@ -89,6 +91,13 @@ defmodule GrangeWeb.LobbyChannel do
 
       _ ->
         %{}
+    end
+  end
+
+  defp effects(socket) do
+    case socket.assigns[:user] do
+      %{username: username} -> PlayerEffects.view(username)
+      _ -> %{luck: 0, speed: 0, speed_percent: 0}
     end
   end
 

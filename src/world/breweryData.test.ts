@@ -6,11 +6,14 @@ import {
 } from "./breweryData";
 
 describe("brewery data", () => {
-	it("maps only standard crops to drinks", () => {
+	it("maps standard crops to drinks and rare crops to potions", () => {
 		expect(BREW_RECIPES).toEqual({
 			wheat: "beer",
 			tomato: "tomato_juice",
 			lettuce: "lettuce_juice",
+			midas_wheat: "growth_potion",
+			frost_lettuce: "capital_gain_potion",
+			sunburst_tomato: "speed_potion",
 		});
 	});
 

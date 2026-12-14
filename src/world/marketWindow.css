@@ -431,6 +431,19 @@
 	background: rgba(43, 23, 9, 0.25);
 }
 
+/* Decoration stall buy/sell row */
+
+.decor-actions {
+	display: flex;
+	gap: 0.3rem;
+	margin-top: 0.25rem;
+	width: 100%;
+}
+
+.decor-actions .market-btn {
+	flex: 1 1 0;
+}
+
 /* Message + footer */
 
 .market-message {

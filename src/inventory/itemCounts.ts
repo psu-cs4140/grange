@@ -1,6 +1,7 @@
 import type { LayoutSlot } from "./inventorySnapshot";
 import { ITEMS, type ItemId } from "./items";
 
+/** A slot to prefer when the next stack of an item lands in the inventory. */
 export interface DropTargetRef {
 	area: "grid" | "hotbar";
 	index: number;
@@ -8,6 +9,7 @@ export interface DropTargetRef {
 
 const preferredDropTargets = new Map<ItemId, DropTargetRef>();
 
+/** Remembers where a just-withdrawn item should reappear. */
 export function setPreferredDropTarget(
 	itemId: ItemId,
 	target: DropTargetRef,
@@ -15,11 +17,13 @@ export function setPreferredDropTarget(
 	preferredDropTargets.set(itemId, target);
 }
 
+/** Drops one item's preferred target, or every target when called with none. */
 export function clearPreferredDropTarget(itemId?: ItemId): void {
 	if (itemId) preferredDropTargets.delete(itemId);
 	else preferredDropTargets.clear();
 }
 
+/** Reads and clears the preferred target for an item. */
 export function consumePreferredDropTarget(
 	itemId: ItemId,
 ): DropTargetRef | undefined {
