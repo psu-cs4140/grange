@@ -17,6 +17,7 @@ import {
 } from "./inventoryStore";
 import { getItemDef } from "./items";
 import { SlotIcon } from "./SlotIcon";
+import { useSplitStore } from "./splitStore";
 
 interface Props {
 	area: SlotArea;
@@ -46,7 +47,6 @@ export function InventorySlot({
 	);
 	const moveStack = useInventoryStore((s) => s.moveStack);
 	const quickMove = useInventoryStore((s) => s.quickMove);
-	const splitHalf = useInventoryStore((s) => s.splitHalf);
 	const selectHotbar = useInventoryStore((s) => s.selectHotbar);
 
 	const ref: SlotRef = { area, index };
@@ -100,19 +100,10 @@ export function InventorySlot({
 			activatePotion(slot.itemId);
 			return;
 		}
-		// Right-click a stackable slot to split half into the first empty
-		// slot (grid first, then hotbar). Simple and keyboard-testable.
+		// Right-click a stackable stack to choose how many items to split off.
 		if (!slot.itemId || slot.count <= 1) return;
-		const { grid, hotbar } = useInventoryStore.getState();
-		const emptyGrid = grid.findIndex((s) => !s.itemId);
-		if (emptyGrid >= 0 && !(area === "grid" && emptyGrid === index)) {
-			splitHalf(ref, { area: "grid", index: emptyGrid });
-			return;
-		}
-		const emptyHotbar = hotbar.findIndex((s) => !s.itemId);
-		if (emptyHotbar >= 0 && !(area === "hotbar" && emptyHotbar === index)) {
-			splitHalf(ref, { area: "hotbar", index: emptyHotbar });
-		}
+		if (getItemDef(slot.itemId).maxStack <= 1) return;
+		useSplitStore.getState().openSplit(ref, { x: e.clientX, y: e.clientY });
 	}
 
 	return (

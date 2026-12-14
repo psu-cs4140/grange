@@ -15,6 +15,7 @@ import {
 } from "./itemCounts";
 import { ITEMS, type ItemId } from "./items";
 import { applySeedCounts } from "./seedCounts";
+import { splitStackIn } from "./splitStack";
 
 export { GRID_SIZE, HOTBAR_SIZE };
 
@@ -77,6 +78,9 @@ interface InventoryState {
 	 *  partial stacks of the same item first, then the first empty slot.
 	 *  Used by shift-click. */
 	quickMove: (from: SlotRef) => void;
+	/** Moves `count` items from `from` into the empty slot `to`. */
+	splitStack: (from: SlotRef, to: SlotRef, count: number) => void;
+	/** Moves half of `from` into the empty slot `to`. */
 	splitHalf: (from: SlotRef, to: SlotRef) => void;
 	addItem: (itemId: ItemId, count: number, target?: SlotRef) => number;
 	/** Removes up to `count` of an item across slots. Returns how many were removed. */
@@ -176,27 +180,16 @@ export const useInventoryStore = create<InventoryState>((set, get) => ({
 		if (empty >= 0) get().moveStack(from, { area: destArea, index: empty });
 	},
 
-	splitHalf: (from, to) => {
+	splitStack: (from, to, count) => {
 		const state = get();
-		const sourceList = slotsOf(state, from.area);
-		const destList = slotsOf(state, to.area);
-		const source = sourceList[from.index];
-		const dest = destList[to.index];
-		if (!source?.itemId || source.count <= 1) return;
-		if (dest?.itemId) return;
-		if (ITEMS[source.itemId].maxStack <= 1) return;
-		const moveCount = Math.floor(source.count / 2);
-		if (moveCount <= 0) return;
-		const nextGrid = [...state.grid];
-		const nextHotbar = [...state.hotbar];
-		const getList = (area: SlotArea) =>
-			area === "grid" ? nextGrid : nextHotbar;
-		getList(from.area)[from.index] = {
-			itemId: source.itemId,
-			count: source.count - moveCount,
-		};
-		getList(to.area)[to.index] = { itemId: source.itemId, count: moveCount };
-		set({ grid: nextGrid, hotbar: nextHotbar });
+		const next = splitStackIn(state.grid, state.hotbar, from, to, count);
+		if (next) set({ grid: next.grid, hotbar: next.hotbar });
+	},
+
+	splitHalf: (from, to) => {
+		const source = slotsOf(get(), from.area)[from.index];
+		if (!source?.itemId) return;
+		get().splitStack(from, to, Math.floor(source.count / 2));
 	},
 
 	addItem: (itemId, count, target) => {

@@ -13,11 +13,18 @@ describe("inventory slots", () => {
 		store.setItemCount("pig", 0);
 		const { grid } = useInventoryStore.getState();
 		useInventoryStore.setState({
-			grid: grid.map((slot, index) => index === 0 ? { itemId: "pig", count: 0 } : slot),
+			grid: grid.map((slot, index) =>
+				index === 0 ? { itemId: "pig", count: 0 } : slot,
+			),
 		});
 		store.setItemCount("pig", 0);
-		expect(useInventoryStore.getState().grid[0]).toEqual({ itemId: null, count: 0 });
-		expect(useInventoryStore.getState().hotbar.some((slot) => slot.itemId === "pig")).toBe(false);
+		expect(useInventoryStore.getState().grid[0]).toEqual({
+			itemId: null,
+			count: 0,
+		});
+		expect(
+			useInventoryStore.getState().hotbar.some((slot) => slot.itemId === "pig"),
+		).toBe(false);
 	});
 	it("starts with tools and a small seed pouch, no crops", () => {
 		const { hotbar, grid } = useInventoryStore.getState();
@@ -167,6 +174,22 @@ describe("inventory slots", () => {
 		const { grid, hotbar } = useInventoryStore.getState();
 		expect(grid[0]).toMatchObject({ itemId: "seed-bag", count: 5 });
 		expect(hotbar[1]).toMatchObject({ itemId: "seed-bag", count: 5 });
+	});
+
+	it("splits a chosen number of items into an empty slot", () => {
+		const { splitStack } = useInventoryStore.getState();
+		splitStack({ area: "hotbar", index: 5 }, { area: "grid", index: 0 }, 3);
+		const { grid, hotbar } = useInventoryStore.getState();
+		expect(hotbar[5]).toMatchObject({ itemId: "fence", count: 17 });
+		expect(grid[0]).toMatchObject({ itemId: "fence", count: 3 });
+	});
+
+	it("ignores a split amount outside 1..count - 1", () => {
+		const { splitStack } = useInventoryStore.getState();
+		splitStack({ area: "hotbar", index: 5 }, { area: "grid", index: 0 }, 20);
+		const { grid, hotbar } = useInventoryStore.getState();
+		expect(hotbar[5]).toMatchObject({ itemId: "fence", count: 20 });
+		expect(grid[0]?.itemId).toBeNull();
 	});
 
 	it("quick-moves a stack across areas and back to the first empty slot", () => {
