@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAP_HEIGHT } from "./mapData";
+import { MAP_HEIGHT, TILE_SIZE } from "./mapData";
 import {
 	MARKETPLACE_MIN_COLUMN,
 	MARKETPLACE_MIN_ROW,
@@ -11,6 +11,8 @@ import {
 	marketplaceProps,
 	marketplaceTerrainAt,
 } from "./marketplaceData";
+import { marketplaceFootprints } from "./sceneObstacles";
+import { propObstacles } from "./walkCollisions";
 
 describe("marketplace map data", () => {
 	it("leaves open construction space to the left and above", () => {
@@ -27,6 +29,25 @@ describe("marketplace map data", () => {
 			expect(marketplaceTerrainAt(3, row)).toBe("path-horizontal");
 			for (const column of [4, 9, 14]) {
 				expect(marketplaceTerrainAt(column, row)).toBe("path-cross");
+			}
+		}
+	});
+
+	it("keeps every prop's ground footprint off the path tiles", () => {
+		// The train straddles the lanes on its tracks; every other prop must
+		// stand on grass so the paths stay clear.
+		const props = marketplaceProps.filter(
+			(prop) => prop.asset !== "starter-train",
+		);
+		for (const box of propObstacles(props, marketplaceFootprints)) {
+			const firstColumn = Math.floor(box.left / TILE_SIZE);
+			const lastColumn = Math.floor((box.right - 0.001) / TILE_SIZE);
+			const firstRow = Math.floor(box.top / TILE_SIZE);
+			const lastRow = Math.floor((box.bottom - 0.001) / TILE_SIZE);
+			for (let column = firstColumn; column <= lastColumn; column += 1) {
+				for (let row = firstRow; row <= lastRow; row += 1) {
+					expect(marketplaceTerrainAt(column, row)).not.toMatch(/^path-/);
+				}
 			}
 		}
 	});

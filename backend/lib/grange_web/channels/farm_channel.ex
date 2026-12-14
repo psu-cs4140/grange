@@ -27,6 +27,7 @@ defmodule GrangeWeb.FarmChannel do
     FarmPresence,
     FarmProps,
     FarmStore,
+    FarmTrain,
     NpcQuest,
     SleepVotes,
     WorldPosition
@@ -144,6 +145,14 @@ defmodule GrangeWeb.FarmChannel do
   def handle_in("useCatalyst", _payload, socket),
     do: {:reply, {:error, %{error: "invalid catalyst"}}, socket}
 
+  # Same callback family as useCatalyst above: one @impl true covers the group.
+  def handle_in("usePotion", %{"item" => item}, socket) when is_binary(item) do
+    authorize_owner(socket, fn owner -> FarmChannelActions.use_potion(socket, owner, item) end)
+  end
+
+  def handle_in("usePotion", _payload, socket),
+    do: {:reply, {:error, %{error: "invalid potion"}}, socket}
+
   # The farmhand's quest is owner-only: he stands on the owner's farm and
   # trades from the owner's barn and wallet.
   @impl true
@@ -201,6 +210,11 @@ defmodule GrangeWeb.FarmChannel do
   @impl true
   def handle_in("barnAction", %{"action" => action}, socket) do
     authorize_owner(socket, fn owner -> FarmChannelActions.barn_act(socket, owner, action) end)
+  end
+
+  @impl true
+  def handle_in("trainAction", %{"action" => action}, socket) do
+    authorize_owner(socket, fn owner -> train_act(socket, owner, action) end)
   end
 
   @impl true
@@ -354,6 +368,15 @@ defmodule GrangeWeb.FarmChannel do
 
   defp npc_status(owner, username) when owner == username, do: NpcQuest.status(owner)
   defp npc_status(_owner, _username), do: nil
+
+  defp train_act(socket, owner, action) do
+    with {:ok, :ok} <- FarmTrain.action(owner, action),
+         {:ok, _farm} <- FarmStore.refresh(owner) do
+      {:reply, :ok, socket}
+    else
+      {:error, reason} -> {:reply, {:error, %{error: reason}}, socket}
+    end
+  end
 
   defp track(username, owner, x, y) do
     topic = "farm:" <> owner

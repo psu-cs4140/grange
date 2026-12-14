@@ -44,8 +44,12 @@ defmodule GrangeWeb.Router do
     post("/admin/item", InventoryController, :admin_grant)
 
     post("/hardware/buy", HardwareController, :buy)
+    post("/train/buy", TrainController, :buy)
 
     get("/voice/ice", VoiceController, :ice)
+
+    post("/decor/buy", DecorController, :buy)
+    post("/decor/sell", DecorController, :sell)
 
     get("/realtor", RealtorController, :index)
     post("/realtor/build", RealtorController, :build)

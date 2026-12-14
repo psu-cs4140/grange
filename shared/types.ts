@@ -54,6 +54,35 @@ export interface FarmSprinkler {
 	y: number;
 }
 
+/** One cargo cart coupled behind the train's engine. */
+export interface TrainCart {
+	/** Stable coupling slot (1-based, left-to-right); cargo is keyed by it. */
+	index: number;
+	/** Cart tier, 1..3; a higher tier holds more distinct item stacks. */
+	tier: number;
+	/** How many distinct item stacks the cart can hold at once. */
+	capacity: number;
+	/** Item id -> count currently loaded into this cart. */
+	cargo: Record<string, number>;
+}
+
+/** The owner's train: engine upgrade level plus the coupled carts. */
+export interface TrainView {
+	/** Engine tier, 0..3. Higher tiers go faster and pull more carts. */
+	engine: number;
+	/** How many carts the current engine can pull. */
+	max_carts: number;
+	carts: TrainCart[];
+}
+
+/** A deposit into or withdrawal from one of the train's carts. */
+export interface TrainAction {
+	kind: "deposit" | "withdraw";
+	item: string;
+	count: number;
+	/** Withdraw only: the cart index to take the item from. */
+	cart?: number;
+}
 export type BreweryStatusKind = "idle" | "brewing";
 
 /** The owner's brewery batch state, sent with the farm view. */
@@ -69,9 +98,19 @@ export interface BreweryStatus {
 }
 
 export type BreweryAction =
-	| { kind: "insert"; item: string }
+	| { kind: "insert"; item: string; count?: number }
 	| { kind: "remove" }
 	| { kind: "start" };
+
+/** Permanent, owner-only potion bonuses mirrored from `player_effects`. */
+export interface PlayerEffects {
+	/** Luck Potion points: fishing, bonus produce, and rare seeds. */
+	luck: number;
+	/** Speed Potion stacks, 0..4. */
+	speed: number;
+	/** Derived walking-speed percentage, 0..20. */
+	speed_percent: number;
+}
 
 /** The full field and barn inventory for one farm. */
 export interface ActiveFarm {
@@ -115,10 +154,16 @@ export interface ActiveFarm {
 		x: number;
 		y: number;
 		carried: boolean;
+		/** True while the prop sits in the barn's storage container. */
+		stored: boolean;
+		/** True once a decoration has been sold back to the market. */
+		sold: boolean;
 	}>;
 	prop_inventory: Record<string, number>;
 	/** Items stored in the barn's storage container. */
 	storage: Record<string, number>;
+	/** The owner's train upgrades and cargo carts. */
+	train?: TrainView;
 	/** The owner's brewery batch state. */
 	brewery?: BreweryStatus | null;
 	/** The shared day/night clock snapshot, attached to every farm view. */

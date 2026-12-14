@@ -15,6 +15,7 @@ defmodule Grange.ItemCatalog do
     fence gate farmhouse barn well bench sign barrel crate oak-tree pine-tree apple-tree
     daisies marigolds blue-flowers sprinkler wood-plank stone nails
     beer tomato_juice lettuce_juice
+    luck_potion growth_potion speed_potion capital_gain_potion
     cow hen sheep pig egg milk chicken beef mutton pork
     minnow bluegill carp catfish trout salmon golden-carp phishing loan-sharks-brother
   )

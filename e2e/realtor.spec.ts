@@ -106,16 +106,15 @@ test("a player with materials and coin can build the brewery", async ({
 	await clickWorld(page, 576, 576);
 	await expect(page.locator('[data-item="brewery"]')).toHaveCount(0);
 
-	// The placed brewery opens a screen; rare crops are rejected with a reason.
+	// The placed brewery opens a screen; rare crops now brew potions.
 	await page.request.post(`${BASE}/api/dev/npc`, {
-		data: { barn: { wheat: 10 } },
+		data: { barn: { wheat: 10, midas_wheat: 10 } },
 	});
 	await expect(page.getByTestId("travel-prompt")).toContainText("brewery");
 	await useDoor(page);
 	await expect(page.getByTestId("brewery-window")).toBeVisible();
-	await page.getByTestId("brewery-crop-midas_wheat").click();
-	await expect(page.getByTestId("brewery-message")).toContainText(
-		"standard wheat",
+	await expect(page.getByTestId("brewery-crop-midas_wheat")).toContainText(
+		"Growth Potion",
 	);
 
 	await page.getByTestId("brewery-crop-wheat").click();

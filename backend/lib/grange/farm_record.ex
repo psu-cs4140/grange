@@ -22,6 +22,9 @@ defmodule Grange.FarmRecord do
     field(:is_public, :boolean, default: false)
     field(:sign_text, :string, default: "")
     field(:visitor_edit, :boolean, default: false)
+    field(:train_engine, :integer, default: 0)
+    field(:train_carts, :map, default: %{})
+    field(:train_cargo, :map, default: %{})
     field(:has_train, :boolean, default: false)
     field(:horse, :string)
     has_many(:tiles, Grange.Tile, foreign_key: :owner, references: :owner)
@@ -41,6 +44,9 @@ defmodule Grange.FarmRecord do
           is_public: boolean(),
           sign_text: String.t(),
           visitor_edit: boolean(),
+          train_engine: non_neg_integer(),
+          train_carts: map(),
+          train_cargo: map(),
           has_train: boolean(),
           horse: String.t() | nil,
           tiles: [Grange.Tile.t()] | Ecto.Association.NotLoaded.t(),

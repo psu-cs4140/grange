@@ -10,6 +10,7 @@ import {
 import { publishEmote } from "./emoteClient";
 import { clearEmote } from "./farmerEmoteState";
 import { playFarmerEmote } from "./farmerEmotes";
+import { updateFarmerGraphics } from "./farmerSprite";
 import type { InputManager } from "./InputManager";
 
 /**
@@ -46,4 +47,19 @@ export function handleEmoteWheelInput(input: InputManager): boolean {
 /** Any interact press cancels a playing emote so it does not linger. */
 export function clearEmoteOnAction(input: InputManager, player: ex.Actor): void {
 	if (input.wasPressed("KeyE", "Enter", "Space")) clearEmote(player);
+}
+
+/**
+ * Handles the emote wheel and freezes the walker for this frame when the wheel
+ * owns input. Returns true when the caller should stop processing the frame.
+ */
+export function emoteWheelFreezesFrame(
+	input: InputManager,
+	player: ex.Actor,
+): boolean {
+	if (!handleEmoteWheelInput(input)) return false;
+	player.vel.x = 0;
+	player.vel.y = 0;
+	updateFarmerGraphics(player, { x: 0, y: 0 });
+	return true;
 }

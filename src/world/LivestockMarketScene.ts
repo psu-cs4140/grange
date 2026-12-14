@@ -1,4 +1,7 @@
 import * as ex from "excalibur";
+import { useInventoryStore } from "../inventory/inventoryStore";
+import { useNotificationStore } from "../notifications/notificationStore";
+import { useGameStore } from "../store";
 import {
 	LIVESTOCK_EXIT,
 	LIVESTOCK_SPAWN,
@@ -6,6 +9,7 @@ import {
 	livestockWalkObstacles,
 	type AnimalId,
 } from "./livestockData";
+import { LEAD_MAX, useLeadStore } from "./leadStore";
 import {
 	livestockAnimalImages,
 	livestockInteriorImage,
@@ -16,6 +20,29 @@ import {
 import { MAP_HEIGHT, MAP_WIDTH } from "./mapData";
 import { MARKETPLACE_LIVESTOCK_ENTRANCE } from "./marketplaceData";
 import { WalkingScene, type WorldArea } from "./WalkingScene";
+
+/** True when the owner has an un-led animal of this species and herd room. */
+function canLead(animal: AnimalId): boolean {
+	const state = useGameStore.getState();
+	const farm = state.activeFarm;
+	if (!farm || farm.owner !== state.username) return false;
+	const lead = useLeadStore.getState();
+	return (farm.animals[animal] ?? 0) > lead.count(animal) && lead.animals.length < LEAD_MAX;
+}
+
+/** Attaches one owned animal to a free lead; leads cost nothing. */
+function leadFromPen(animal: AnimalId): void {
+	if (!canLead(animal)) return;
+	useLeadStore.getState().attach(animal);
+	// Clear any legacy inventory stack so the animal is only shown on the lead.
+	useInventoryStore.getState().removeItem(animal, 1);
+	useNotificationStore
+		.getState()
+		.push(
+			`You're leading a ${animal}. Load it onto the train to move it between the farm and the hubs, or press R on your farm to release it.`,
+			"system",
+		);
+}
 
 export class LivestockMarketScene extends WalkingScene {
 	constructor(
@@ -38,12 +65,22 @@ export class LivestockMarketScene extends WalkingScene {
 					prompt: "Press E or Enter to leave the livestock market",
 					radius: 54,
 				},
-				...livestockPens.map((pen) => ({
-					position: ex.vec(pen.approachX, pen.approachY),
-					prompt: `Press E to buy a ${pen.name.toLowerCase()} ($${pen.price})`,
-					radius: 68,
-					action: () => onOpenPen(pen.id),
-				})),
+				...livestockPens.flatMap((pen) => [
+					{
+						position: ex.vec(pen.approachX, pen.approachY),
+						prompt: `Press E to lead your ${pen.name.toLowerCase()}`,
+						radius: 68,
+						canInteract: () => canLead(pen.id),
+						action: () => leadFromPen(pen.id),
+					},
+					{
+						position: ex.vec(pen.approachX, pen.approachY),
+						prompt: `Press E to buy a ${pen.name.toLowerCase()} ($${pen.price})`,
+						radius: 68,
+						canInteract: () => !canLead(pen.id),
+						action: () => onOpenPen(pen.id),
+					},
+				]),
 			],
 			onAreaChange,
 			onPromptChange,

@@ -1,6 +1,7 @@
 import * as ex from "excalibur";
 import type { HubArea } from "../../shared/types";
 import { isChatComposing } from "../chat/chatStore";
+import { playerSpeedMultiplier } from "../effects/playerEffects";
 import {
 	isInventoryBlockingInput,
 	useInventoryStore,
@@ -19,6 +20,7 @@ import {
 } from "./hubClient";
 import { HubPlayers } from "./hubPlayers";
 import { InputManager } from "./InputManager";
+import { attachLeadFollowers, clearLeadFollowers, updateLeadFollowers } from "./leadFollowers";
 import { MAX_INTERACTION_DISTANCE } from "./interaction";
 import { MAP_HEIGHT, MAP_WIDTH } from "./mapData";
 import { updateWalkingPlayer } from "./playerMovement";
@@ -27,7 +29,7 @@ import { cameraAxis } from "./viewport";
 import { publishViewTransform } from "./viewTransform";
 import {
 	clearEmoteOnAction,
-	handleEmoteWheelInput,
+	emoteWheelFreezesFrame,
 	registerLocalEmoteHandler,
 } from "./walkingEmotes";
 import { ensureSceneResources } from "./worldAssets";
@@ -85,6 +87,9 @@ interface WalkingSceneOptions {
 	hubArea?: HubArea | null;
 	onAreaChange: (area: WorldArea) => void;
 	onPromptChange: (prompt: string | null) => void;
+	/** Reports the local player's world position as it moves (throttled), so
+	 * the page can expose it to tests and tooling. */
+	onPlayerPosition?: (position: { x: number; y: number }) => void;
 	/** Right edge of the walkable world; omit for the default map width. */
 	worldWidth?: number;
 	/** Top edge and bottom edge of the walkable world. */
@@ -104,6 +109,8 @@ export abstract class WalkingScene extends ex.Scene<SceneActivationData> {
 	private clearLocalEmoteHandler?: () => void;
 	private bonkFx?: BonkFx;
 	private readonly playerSpeed = 160;
+	/** Last world position sent to `onPlayerPosition`, for move-throttling. */
+	private lastReportedPos: ex.Vector | null = null;
 	/** Wall-clock gameplay step; see `frameClock.ts`. */
 	protected readonly frameClock = new FrameClock();
 
@@ -139,6 +146,7 @@ export abstract class WalkingScene extends ex.Scene<SceneActivationData> {
 		});
 		addFarmerGraphics(this.player);
 		this.add(this.player);
+		attachLeadFollowers(this, () => this.player);
 		if (this.options.hubArea) {
 			const username = useGameStore.getState().username;
 			this.hubPlayers = new HubPlayers(this, this.player, username || "Farmer");
@@ -162,6 +170,8 @@ export abstract class WalkingScene extends ex.Scene<SceneActivationData> {
 		this.clearLocalEmoteHandler = registerLocalEmoteHandler(this.player);
 		this.options.onAreaChange(this.options.area);
 		this.setPrompt(null);
+		this.lastReportedPos = null;
+		this.reportPosition();
 		this.isHubJoined = false;
 		if (this.options.hubArea) {
 			const hasTrain = useGameStore.getState().activeFarm?.has_train !== false;
@@ -225,6 +235,7 @@ export abstract class WalkingScene extends ex.Scene<SceneActivationData> {
 		publishViewTransform(engine, this.camera);
 		// Other players keep moving while a DOM overlay pauses the local player.
 		this.updateHub(step);
+		updateLeadFollowers(this, step);
 		this.bonkFx?.update(step);
 
 		if (!this.inputManager || this.paused || isInventoryBlockingInput()) return;
@@ -240,16 +251,12 @@ export abstract class WalkingScene extends ex.Scene<SceneActivationData> {
 			updateFarmerGraphics(this.player, { x: 0, y: 0 });
 			return;
 		}
-		if (handleEmoteWheelInput(this.inputManager)) {
-			this.player.vel = ex.Vector.Zero;
-			updateFarmerGraphics(this.player, { x: 0, y: 0 });
-			return;
-		}
+		if (emoteWheelFreezesFrame(this.inputManager, this.player)) return;
 		const direction = this.inputManager.getMovementVector();
 		updateWalkingPlayer(
 			this.player,
 			direction,
-			this.playerSpeed,
+			this.playerSpeed * playerSpeedMultiplier(),
 			step,
 			this.options.obstacles,
 			this.options.worldWidth,
@@ -269,6 +276,7 @@ export abstract class WalkingScene extends ex.Scene<SceneActivationData> {
 		}
 		clearEmoteOnAction(this.inputManager, this.player);
 		updateFarmerGraphics(this.player, direction);
+		this.reportPosition();
 		if (this.options.hubArea) {
 			const hasTrain = useGameStore.getState().activeFarm?.has_train !== false;
 			if (hasTrain) {
@@ -293,6 +301,16 @@ export abstract class WalkingScene extends ex.Scene<SceneActivationData> {
 			this.traveling = true;
 			void this.travelTo(engine, interaction);
 		}
+	}
+
+	/** Reports the player's position when it has moved far enough to matter. */
+	private reportPosition(): void {
+		const report = this.options.onPlayerPosition;
+		if (!report) return;
+		const last = this.lastReportedPos;
+		if (last && last.distance(this.player.pos) < 12) return;
+		this.lastReportedPos = this.player.pos.clone();
+		report({ x: this.player.pos.x, y: this.player.pos.y });
 	}
 
 	/** Plays any pre-travel animation, then hands off to the destination scene. */
@@ -325,6 +343,7 @@ export abstract class WalkingScene extends ex.Scene<SceneActivationData> {
 		this.setPrompt(null);
 		this.hubPlayers?.clear();
 		this.bonkFx?.clear();
+		clearLeadFollowers(this);
 		if (this.options.hubArea) {
 			leaveHub();
 			this.isHubJoined = false;

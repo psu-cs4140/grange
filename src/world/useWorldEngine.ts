@@ -38,6 +38,7 @@ interface WorldEngineOptions {
 	setEngineReady: (ready: boolean) => void;
 	setEngineError: (failed: boolean) => void;
 	setMarket: (market: MarketId) => void;
+	setPlayerPos: (position: { x: number; y: number }) => void;
 }
 
 interface SceneCallbacks {
@@ -139,6 +140,7 @@ export function useWorldEngine(
 				optionsRef.current.setMarket(id);
 			},
 			() => optionsRef.current.openMarketplaceTravelMenu(),
+			(position) => optionsRef.current.setPlayerPos(position),
 			() => {
 				marketplace.setPaused(true);
 				optionsRef.current.openRealtor();

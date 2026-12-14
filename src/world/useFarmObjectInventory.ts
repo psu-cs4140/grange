@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useInventoryStore } from "../inventory/inventoryStore";
 import type { ActiveFarm } from "../../shared/types";
 import { catalystForItem } from "../../shared/crops";
+import { potionForItem } from "../../shared/potions";
 import { useNotificationStore } from "../notifications/notificationStore";
 import { livestockPens } from "./livestockData";
 import { isAnimalId } from "./animalPlacement";
@@ -18,7 +19,6 @@ export function useFarmObjectInventory(
 	const gateCount = farm?.gate_count;
 	const sprinklerCount = farm?.sprinkler_count;
 	const propInventory = farm?.prop_inventory;
-	const ownedAnimals = farm?.animals;
 	const goods = farm?.livestock_goods;
 	useEffect(() => {
 		if (!inventoryHydrated || !goods || !isOwner) return;
@@ -45,11 +45,12 @@ export function useFarmObjectInventory(
 		for (const asset of MOVABLE_PROP_ASSETS)
 			setItemCount(asset, propInventory[asset] ?? 0);
 	}, [propInventory, isOwner, inventoryHydrated, setItemCount]);
+	// Livestock lives on a lead now, never in the inventory grid. Clear any
+	// stacks persisted by the old mirror so the grid can't show a second copy.
 	useEffect(() => {
-		if (!inventoryHydrated || !ownedAnimals || !isOwner) return;
-		for (const pen of livestockPens)
-			setItemCount(pen.id, ownedAnimals[pen.id] ?? 0);
-	}, [ownedAnimals, isOwner, inventoryHydrated, setItemCount]);
+		if (!inventoryHydrated || !isOwner) return;
+		for (const pen of livestockPens) setItemCount(pen.id, 0);
+	}, [isOwner, inventoryHydrated, setItemCount]);
 }
 
 export function useFarmItemNotices(heldItem: string | null): void {
@@ -83,6 +84,11 @@ export function useFarmItemNotices(heldItem: string | null): void {
 		if (heldItem && catalystForItem(heldItem))
 			pushNotice(
 				"Catalyst: right-click the stack or click the world to use it. It works at dawn.",
+				"system",
+			);
+		if (heldItem && potionForItem(heldItem))
+			pushNotice(
+				"Potion: right-click the stack or click the world to drink it.",
 				"system",
 			);
 		if (heldItem && MOVABLE_PROP_ASSETS.some((asset) => asset === heldItem))

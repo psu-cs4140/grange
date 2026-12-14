@@ -42,6 +42,8 @@ function update(
 		null,
 		null,
 		null,
+		null,
+		null,
 		mounted,
 	);
 }
@@ -55,6 +57,7 @@ describe("riding into town", () => {
 			(prompt) => prompts.push(prompt),
 			vi.fn(),
 			board,
+			true,
 			() => false,
 			ride,
 		);
@@ -74,13 +77,16 @@ describe("riding into town", () => {
 			(prompt) => prompts.push(prompt),
 			vi.fn(),
 			board,
+			true,
 			() => false,
 			ride,
 		);
 
 		update(travel, atStation, scriptedInput(true), false);
 
-		expect(prompts).toContain("Press E to board the train");
+		expect(prompts.some((prompt) => prompt?.includes("board the train"))).toBe(
+			true,
+		);
 		expect(board).toHaveBeenCalledTimes(1);
 		expect(ride).not.toHaveBeenCalled();
 	});
@@ -92,6 +98,7 @@ describe("riding into town", () => {
 			(prompt) => prompts.push(prompt),
 			vi.fn(),
 			vi.fn(),
+			true,
 			() => true,
 			ride,
 		);
@@ -110,6 +117,7 @@ describe("riding into town", () => {
 			(prompt) => prompts.push(prompt),
 			vi.fn(),
 			vi.fn(),
+			true,
 			() => false,
 			vi.fn(),
 		);

@@ -4,6 +4,8 @@ import {
 	CASINO_PLAYER_SPAWN,
 	CASINO_ROULETTE_TABLE,
 } from "./casinoData";
+import { placedFarmProps } from "./farmPropData";
+import { MAX_INTERACTION_DISTANCE } from "./interaction";
 import {
 	FARM_PLAYER_SPAWN,
 	FARM_TRAIN_ARRIVAL_SPAWN,
@@ -11,7 +13,6 @@ import {
 	isNearFarmTrain,
 	props,
 } from "./mapData";
-import { placedFarmProps } from "./farmPropData";
 import {
 	MARKETPLACE_CASINO_ENTRANCE,
 	MARKETPLACE_PLAYER_SPAWN,
@@ -26,7 +27,6 @@ import {
 	setFarmPropObstacles,
 } from "./sceneObstacles";
 import { moveAroundObstacles, type WalkObstacle } from "./walkCollisions";
-import { MAX_INTERACTION_DISTANCE } from "./interaction";
 
 const wall: WalkObstacle = { left: 100, right: 200, top: 100, bottom: 200 };
 
@@ -86,13 +86,29 @@ describe("walking collisions", () => {
 		try {
 			setFarmPropObstacles(
 				placedFarmProps([
-					{ index: 2, asset: "well", x: 0, y: 0, carried: true },
+					{
+						index: 2,
+						asset: "well",
+						x: 0,
+						y: 0,
+						carried: true,
+						stored: false,
+						sold: false,
+					},
 				]),
 			);
 			expect(farmWalkObstacles.some(atWell)).toBe(false);
 			setFarmPropObstacles(
 				placedFarmProps([
-					{ index: 2, asset: "well", x: 480, y: 416, carried: false },
+					{
+						index: 2,
+						asset: "well",
+						x: 480,
+						y: 416,
+						carried: false,
+						stored: false,
+						sold: false,
+					},
 				]),
 			);
 			expect(
@@ -187,7 +203,10 @@ describe("walking collisions", () => {
 
 		const marketplace = walk(
 			MARKETPLACE_PLAYER_SPAWN,
-			[{ x: 0, y: -1, seconds: 1.5 }],
+			[
+				{ x: 0, y: -1, seconds: 1.6 },
+				{ x: -1, y: 0, seconds: 1.0 },
+			],
 			marketplaceWalkObstacles,
 		);
 		expect(
@@ -226,8 +245,8 @@ describe("walking collisions", () => {
 		const produce = walk(
 			MARKETPLACE_PLAYER_SPAWN,
 			[
-				{ x: -1, y: 0, seconds: 0.5 },
-				{ x: -Math.SQRT1_2, y: -Math.SQRT1_2, seconds: 2.5 },
+				{ x: 0, y: -1, seconds: 1.6 },
+				{ x: -1, y: 0, seconds: 2.9 },
 			],
 			marketplaceWalkObstacles,
 		);
@@ -240,13 +259,13 @@ describe("walking collisions", () => {
 	});
 
 	it("keeps the seed market reachable from the new train-side spawn", () => {
-		// Mirrors e2e/helpers walkToSeedMarket: north into the clear lane
-		// between the shop fronts and the stall tops, then straight west.
+		// Mirrors e2e/helpers walkToSeedMarket: north up the central lane onto
+		// the shop lane, then straight west to the westernmost shop.
 		const seed = walk(
 			MARKETPLACE_PLAYER_SPAWN,
 			[
-				{ x: 0, y: -1, seconds: 1.3 },
-				{ x: -1, y: 0, seconds: 4.5 },
+				{ x: 0, y: -1, seconds: 1.6 },
+				{ x: -1, y: 0, seconds: 5.0 },
 			],
 			marketplaceWalkObstacles,
 		);

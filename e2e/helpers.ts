@@ -52,11 +52,14 @@ export {
 	waitForTrainStop,
 	walkToBank,
 	walkToCasino,
+	walkToCasinoDoor,
 	walkToHardwareStore,
 	walkToLivestock,
+	walkToMarketplaceTrain,
 	walkToProduceMarket,
 	walkToRealtor,
 	walkToSeedMarket,
+	walkToTrainDepot,
 	walkUntilPrompt,
 } from "./support/nav";
 export {

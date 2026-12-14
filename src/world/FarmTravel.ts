@@ -1,9 +1,18 @@
 import type * as ex from "excalibur";
+import { useInventoryStore } from "../inventory/inventoryStore";
 import { withinBreweryReach } from "./breweryData";
 import type { InputManager } from "./InputManager";
-import { FARM_HOUSE_REACH, isNearFarmTrain } from "./mapData";
+import { useLeadStore } from "./leadStore";
+import {
+	FARM_HOUSE_REACH,
+	isNearFarmTrain,
+	isNearFarmTrainCart,
+} from "./mapData";
 import type { TrainController } from "./train";
 import type { WorldArea } from "./WalkingScene";
+
+const BOARD_PROMPT = "Press E or Enter to board the train";
+const CARGO_HINT = " · C to load the train";
 
 interface ScenePosition {
 	x: number;
@@ -17,6 +26,7 @@ export class FarmTravel {
 		private readonly onPromptChange: (prompt: string | null) => void,
 		private readonly onAreaChange: (area: WorldArea) => void,
 		private readonly onOpenMenu: () => void,
+		private readonly isOwner: boolean,
 		private readonly isNight: () => boolean = () => false,
 		private readonly onRideToMarketplace: (() => void) | null = null,
 	) {}
@@ -55,9 +65,16 @@ export class FarmTravel {
 		onOpenBrewery: (() => void) | null = null,
 		signPrompt: string | null = null,
 		onUseSign: (() => void) | null = null,
+		leadPrompt: string | null = null,
+		onReleaseLead: (() => void) | null = null,
 		mounted = false,
 	): void {
-		// A nearby gate owns the prompt and the E key while it is in range.
+		// R releases one led animal regardless of what owns the prompt.
+		if (leadPrompt && onReleaseLead && input.consumePress("KeyR")) {
+			onReleaseLead();
+			return;
+		}
+		// A nearby gate or barn owns the prompt and the E key while in range.
 		if (gatePrompt) {
 			this.setPrompt(gatePrompt);
 			return;
@@ -89,32 +106,56 @@ export class FarmTravel {
 			return;
 		}
 		const nearTrain = isNearFarmTrain(player.pos.x, player.pos.y);
-		const night = nearTrain && this.isNight();
-		// A rider at the station skips the train entirely — this is the way into
-		// the marketplace once the train is still locked.
+		if (nearTrain && this.isNight()) {
+			this.setPrompt("The Hub World Market is closed at night.");
+			return;
+		}
+		// A rider at the station skips the train entirely: this is the way into
+		// the marketplace while the train is still locked.
 		if (nearTrain && mounted && this.onRideToMarketplace) {
-			this.setPrompt(
-				night
-					? "The Hub World Market is closed at night."
-					: "Press E to ride to the marketplace",
-			);
-			if (night || !input.consumePress("KeyE")) return;
+			this.setPrompt("Press E to ride to the marketplace");
+			if (!input.consumePress("KeyE")) return;
 			this.setPrompt(null);
 			this.onRideToMarketplace();
 			return;
 		}
-		const canBoard = nearTrain && train.canBoard() && !night;
-		this.setPrompt(
-			night
-				? "The Hub World Market is closed at night."
-				: canBoard
-					? "Press E to board the train"
-					: null,
-		);
-		if (!canBoard) return;
-		if (!input.consumePress("KeyE")) return;
+if (nearTrain && this.isNight()) {
+			this.setPrompt("The Hub World Market is closed at night.");
+			return;
+		}
+		// Boarding works anywhere on the train; at the cart end the owner can
+		// also press C to open the cargo window. Splitting the key keeps the
+		// walk-up-and-board flow unchanged while cargo stays reachable.
+		if (nearTrain && train.canBoard()) {
+			if (this.isOwner && useLeadStore.getState().animals.length > 0) {
+				this.setPrompt("Load your led animals into a cart before boarding · E opens cargo");
+				if (input.consumePress("KeyE", "Enter")) {
+					this.setPrompt(null);
+					useInventoryStore.getState().setTrainCargoOpen(true);
+					return;
+				}
+				return;
+			}
+			const atCarts =
+				this.isOwner && isNearFarmTrainCart(player.pos.x, player.pos.y);
+			this.setPrompt(atCarts ? BOARD_PROMPT + CARGO_HINT : BOARD_PROMPT);
+			if (input.consumePress("KeyE", "Enter")) {
+				this.setPrompt(null);
+				this.onOpenMenu();
+				return;
+			}
+			if (atCarts && input.consumePress("KeyC")) {
+				this.setPrompt(null);
+				useInventoryStore.getState().setTrainCargoOpen(true);
+				return;
+			}
+			return;
+		}
+		if (leadPrompt) {
+			this.setPrompt(leadPrompt);
+			return;
+		}
 		this.setPrompt(null);
-		this.onOpenMenu();
 	}
 
 	deactivate(): void {

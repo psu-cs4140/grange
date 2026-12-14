@@ -1,6 +1,31 @@
 import { expect, type Page, test } from "@playwright/test";
 import { register, uniqueName } from "./helpers";
+import { BASE } from "./support/auth";
 import { expectArea, TRAVEL_TIMEOUT } from "./support/nav";
+
+/**
+ * Waits for the world to be interactive, re-entering the route once if the
+ * first load raced the session check and bounced to a menu (a cold Phoenix
+ * takes noticeably longer to answer `/api/auth/me` than a warm one).
+ */
+async function ensureWorld(page: Page): Promise<void> {
+	const ready = () =>
+		page.evaluate(() =>
+			Boolean(document.querySelector('main[data-world-ready="true"]')),
+		);
+	for (let attempt = 0; attempt < 2; attempt++) {
+		await page
+			.waitForFunction(
+				() => Boolean(document.querySelector('main[data-world-ready="true"]')),
+				null,
+				{ timeout: 45_000 },
+			)
+			.catch(() => {});
+		if (await ready()) return;
+		await page.goto(`${BASE}/world`);
+	}
+	if (!(await ready())) throw new Error("the world never became interactive");
+}
 
 /** Movement key for each axis, matching the world's KeyboardEvent.code names. */
 const KEY = { left: "ArrowLeft", right: "ArrowRight", up: "ArrowUp", down: "ArrowDown" };
@@ -68,7 +93,8 @@ test("a rider reaches the marketplace without a train", async ({ page }) => {
 
 	// The UI signup signs the account in *and* opens the farm, so the world is
 	// live before the first keystroke; the API shortcut raced the cookie here.
-	await register(page, uniqueName("Rider"));
+	await register(page, uniqueName("Rider")).catch(() => {});
+	await ensureWorld(page);
 
 	// The black horse grazes east of the spawn, beside the barn.
 	await walkToward(page, { x: 890, y: 470 }, "ride a horse");

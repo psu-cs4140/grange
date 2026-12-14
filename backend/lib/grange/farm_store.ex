@@ -17,8 +17,6 @@ defmodule Grange.FarmStore do
   alias Grange.{
     Barn,
     BarnItem,
-    BarnStorage,
-    Brewing,
     Crops,
     Farm,
     FarmAction,
@@ -41,6 +39,7 @@ defmodule Grange.FarmStore do
     FarmTick,
     FarmView,
     FieldWater,
+    HarvestLuck,
     Inventory,
     InventoryItem,
     InventorySlot,
@@ -62,15 +61,6 @@ defmodule Grange.FarmStore do
   end
 
   def has_farm?(owner), do: Repo.exists?(from(f in FarmRecord, where: f.owner == ^owner))
-
-  @doc """
-  The horse this farm owns, or nil for the starter herd.
-
-  Null is deliberate: a farm that has not met the storyline's first horse keeps
-  the free-roaming herd, so a fresh account can still ride into the marketplace.
-  """
-  @spec horse_of(FarmRecord.t()) :: String.t() | nil
-  def horse_of(%FarmRecord{horse: horse}), do: horse
 
   @doc "Gives the farm its own horse, replacing the starter herd."
   @spec set_horse(String.t(), String.t() | nil) :: {:ok, map()} | {:error, String.t()}
@@ -94,42 +84,8 @@ defmodule Grange.FarmStore do
   @spec view(String.t()) :: map() | nil
   def view(owner) do
     case Repo.get(FarmRecord, owner) do
-      nil ->
-        nil
-
-      farm ->
-        barn = Barn.map(owner)
-        time = Grange.WorldClock.snapshot()
-
-        %{
-          owner: owner,
-          tiles: FarmView.tiles(owner),
-          barn: barn,
-          livestock_goods:
-            Map.take(Inventory.holdings(owner), ~w(egg milk chicken beef mutton pork)),
-          tomatoes: Map.get(barn, "tomato", 0),
-          fences: FarmFences.list(owner),
-          fence_count: farm.fence_count,
-          gates: FarmGates.list(owner),
-          gate_count: farm.gate_count,
-          sprinklers: FarmSprinklers.list(owner),
-          sprinkler_count: farm.sprinkler_count,
-          animals: farm.animals,
-          placed_animals: FarmAnimals.list(owner),
-          land_level: farm.land_level,
-          is_public: farm.is_public,
-          visitor_edit: farm.visitor_edit,
-          sign_text: farm.sign_text,
-          has_train: farm.has_train,
-          horse: horse_of(farm),
-          prop_overrides: FarmProps.overrides(owner),
-          prop_inventory: FarmProps.inventory(owner),
-          brewery: Brewing.status(owner),
-          storage: BarnStorage.inventory(farm),
-          time: time,
-          cycle_time_ms: time.cycle_time_ms,
-          day_phase: time.phase
-        }
+      nil -> nil
+      farm -> FarmView.active(farm)
     end
   end
 
@@ -239,6 +195,7 @@ defmodule Grange.FarmStore do
       FarmProp,
       Grange.NpcQuestRecord,
       FarmAnimal,
+      Grange.PlayerEffect,
       FarmRecord
     ]
     |> Enum.each(&Repo.delete_all/1)
@@ -337,6 +294,7 @@ defmodule Grange.FarmStore do
 
       Crops.can_harvest?(crop_id, opts[:tool]) ->
         Barn.add(owner, crop_id, 1)
+        HarvestLuck.apply(owner, crop_id)
         regrow_or_clear(owner, tile, crop_id, remaining)
 
       true ->

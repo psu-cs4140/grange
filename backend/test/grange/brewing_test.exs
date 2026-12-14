@@ -56,7 +56,7 @@ defmodule Grange.BrewingTest do
     assert lettuce.brewery.output_item == "lettuce_juice"
   end
 
-  test "ten crops are required and rare crops are rejected" do
+  test "ten crops are required and rare crops brew potions" do
     build()
     Barn.add("Alice", "wheat", 9)
     Barn.add("Alice", "midas_wheat", 10)
@@ -64,9 +64,12 @@ defmodule Grange.BrewingTest do
     assert {:error, "you need 10 wheat in your barn"} =
              action("Alice", "insert", %{"item" => "wheat"})
 
-    assert {:error, message} = action("Alice", "insert", %{"item" => "midas_wheat"})
-    assert message =~ "standard wheat"
-    assert Barn.map("Alice")["midas_wheat"] == 10
+    assert {:error, message} = action("Alice", "insert", %{"item" => "chicken"})
+    assert message =~ "only ferments"
+
+    assert {:ok, potion} = action("Alice", "insert", %{"item" => "midas_wheat"})
+    assert potion.brewery.output_item == "growth_potion"
+    assert Barn.map("Alice")["midas_wheat"] == 0
   end
 
   test "a batch can only be brewing once" do

@@ -1,11 +1,13 @@
 defmodule Grange.Brewing do
   @moduledoc """
-  Brewery batches: insert ten standard crops, start a one-hour timer, and let
-  the farm tick deposit the finished drink in the owner's barn.
+  Brewery batches: insert ten crops, start a one-hour timer, and let the farm
+  tick deposit the finished drink in the owner's barn.
 
-  Only standard wheat, tomato, and lettuce are fermentable. Input is taken from
-  the barn so the server remains the authority on produce; the finished item is
-  added back to the barn and broadcast with the farm.
+  Standard wheat, tomato, and lettuce ferment into drinks; the rare mutant crops
+  ferment into potions. Input is taken from the barn so the server remains the
+  authority on produce; the finished item is added back to the barn and
+  broadcast with the farm. Every finished batch also has a small chance to yield
+  a bonus Luck Potion.
   """
 
   import Ecto.Query
@@ -16,15 +18,28 @@ defmodule Grange.Brewing do
   @recipes %{
     "wheat" => {"beer", "Beer"},
     "tomato" => {"tomato_juice", "Tomato Juice"},
-    "lettuce" => {"lettuce_juice", "Lettuce Juice"}
+    "lettuce" => {"lettuce_juice", "Lettuce Juice"},
+    "midas_wheat" => {"growth_potion", "Growth Potion"},
+    "frost_lettuce" => {"capital_gain_potion", "Capital Gain Potion"},
+    "sunburst_tomato" => {"speed_potion", "Speed Potion"}
   }
+  @luck_bonus_chance 0.02
+
   @allowed_message """
-  The brewery only ferments 10 standard wheat, tomatoes, or lettuce. Rare mutant crops are too delicate for the mash tun.
+  The brewery only ferments 10 of one crop: wheat, tomatoes, or lettuce for drinks, Midas Wheat, Frost-Crisp Lettuce, or Sun-Burst Tomato for potions.
   """
 
   @doc "How long a batch takes; e2e shortens this through `:brew_ms`."
   @spec brew_ms() :: pos_integer()
   def brew_ms, do: Application.get_env(:grange, :brew_ms, 3_600_000)
+
+  @doc "Chance that a finished batch also yields a Luck Potion."
+  @spec luck_bonus_chance() :: float()
+  def luck_bonus_chance, do: @luck_bonus_chance
+
+  @doc "Whether one finished batch rolls the bonus Luck Potion."
+  @spec luck_bonus?((-> float())) :: boolean()
+  def luck_bonus?(rng \\ fn -> :rand.uniform() end), do: rng.() < @luck_bonus_chance
 
   @doc "Allowed input crop id -> `{output item, display name}`."
   @spec recipes() :: map()
@@ -70,6 +85,7 @@ defmodule Grange.Brewing do
 
   defp finish_row(row) do
     if row.output_item, do: Barn.add(row.owner, row.output_item, 1)
+    if luck_bonus?(), do: Barn.add(row.owner, "luck_potion", 1)
 
     row
     |> Ecto.Changeset.change(

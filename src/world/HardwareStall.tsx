@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { DecorStall } from "./DecorStall";
 import { GenericCategoryGrid } from "./MarketCards";
 import type { MarketItemControl } from "./MarketWindow";
 import {
@@ -48,7 +49,11 @@ export function HardwareStall({ controls }: HardwareStallProps) {
 				})}
 			</div>
 
-			<GenericCategoryGrid categoryId={tab} controls={controls} />
+			{tab === "decor" ? (
+				<DecorStall />
+			) : (
+				<GenericCategoryGrid categoryId={tab} controls={controls} />
+			)}
 		</section>
 	);
 }

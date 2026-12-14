@@ -54,6 +54,11 @@ export const animalAnimationResources = Object.values(
 	{ ...animalAnimationFrames, shorn: shornSheepFrames },
 ).flatMap((states) => Object.values(states).flat());
 
+/** The idle and walk frames a led animal needs while following in a hub. */
+export const leadAnimalResources = Object.values(animalAnimationFrames).flatMap(
+	(states) => [...states.idle, ...states.walk],
+);
+
 export const livestockSignImages: Record<AnimalId, ex.ImageSource> = {
 	cow: image(`${livestockBase}/cow-sign.webp`),
 	hen: image(`${livestockBase}/hen-sign.webp`),

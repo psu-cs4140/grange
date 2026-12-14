@@ -1,8 +1,10 @@
 import type * as ex from "excalibur";
 import { isEmoteWheelOpen } from "../emotes/emoteStore";
 import { catalystForItem } from "../../shared/crops";
+import { potionForItem } from "../../shared/potions";
 import { isChatComposing } from "../chat/chatStore";
 import { activateCatalyst } from "../inventory/catalystUse";
+import { activatePotion } from "../inventory/potionUse";
 import { farmToolForItem } from "../inventory/items";
 import { isInventoryBlockingInput } from "../inventory/inventoryStore";
 import { useGameStore } from "../store";
@@ -18,6 +20,7 @@ import type { AnimalPlacementPreview } from "./AnimalPlacementPreview";
 import type { AnimalLayer } from "./AnimalLayer";
 import { isAnimalId, pickupAnimal } from "./animalPlacement";
 import type { FarmPropLayer } from "./farmPropLayer";
+import { useLeadStore } from "./leadStore";
 import { withinInteractionRange } from "./interaction";
 import { actOnSprinkler, sprinklerNear } from "./sprinklerActions";
 import type { SprinklerPlacementPreview } from "./SprinklerPlacementPreview";
@@ -73,6 +76,10 @@ export class FarmToolInput {
 			const item = selectedFarmItem();
 			if (item && catalystForItem(item)) {
 				activateCatalyst(item);
+				return;
+			}
+			if (item && potionForItem(item)) {
+				activatePotion(item);
 				return;
 			}
 			if (this.host.barn.handleClick(evt.worldPos, item, this.host.farmProps)) return;
@@ -217,6 +224,10 @@ export class FarmToolInput {
 		if (item === "shovel" && clickedAnimal && this.host.canEdit()) {
 			if (useGameStore.getState().username !== this.host.owner) {
 				this.host.report("Only the farm owner can pick up animals.");
+				return;
+			}
+			if (useLeadStore.getState().full()) {
+				this.host.report("Your lead is full. Release or load one first.");
 				return;
 			}
 			pickupAnimal(this.host.owner, clickedAnimal.species, clickedAnimal.x, clickedAnimal.y, clickedAnimal.id,

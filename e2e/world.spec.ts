@@ -163,7 +163,6 @@ test("the market stalls open their buy and sell views", async ({ page }) => {
 	await expect(page.getByTestId("market-subtab-fish")).toBeVisible();
 	await expect(page.getByTestId("market-subtab-rods")).toBeVisible();
 	await expect(page.getByTestId("market-subtab-tools")).toBeVisible();
-	await expect(page.getByTestId("market-subtab-train")).toBeVisible();
 	await expect(page.getByTestId("market-item-tomato")).toContainText("TOMATO");
 	await expect(page.getByTestId("market-item-midas_wheat")).toContainText(
 		"MIDAS WHEAT",
@@ -175,7 +174,7 @@ test("the market stalls open their buy and sell views", async ({ page }) => {
 	await expect(page.getByTestId("market-sell-tomato")).toBeDisabled();
 	await expect(page.getByTestId("market-sellall-tomato")).toBeDisabled();
 
-	// Secondary tabs keep the fish/rods/tools/train stock for now.
+	// Secondary tabs keep the fish/rods/tools stock for now.
 	await page.getByTestId("market-subtab-fish").click();
 	await expect(page.locator(".market-generic-grid")).toBeVisible();
 	await page.getByTestId("market-subtab-tools").click();
@@ -236,8 +235,11 @@ test("selling a harvested tomato credits the wallet", async ({ page }) => {
 	}).toPass({ timeout: 30_000 });
 	await page.keyboard.press("4");
 	await pressSpaceUntil(page, async () => {
+		// Give the harvest ack a wide window before retrying Space: tomatoes
+		// regrow in ~100ms under the e2e clock, so a premature retry would pick
+		// a second one and break the single-tomato sale below.
 		await expect(page.getByTestId("farm-tomatoes")).toContainText("1", {
-			timeout: 800,
+			timeout: 5_000,
 		});
 	});
 	// The harvest lands in the first free hotbar slot after the tools.

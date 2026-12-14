@@ -54,7 +54,8 @@ Grange is a peaceful farming game with a hub world:
 - Buy wood planks, stone, and nails at the hardware store; they stack in the
   account inventory.
 - Visit the realtor on the marketplace to build a brewery from those materials.
-- Place the brewery and ferment 10 standard crops into beer or juice.
+- Place the brewery and load crops to brew drinks and potions, one every
+  30 seconds.
 - Take the train between your farm, the marketplace, and the casino.
 - Casino games (blackjack, poker, roulette, slots) spend and return
   Grangecoin.
@@ -276,6 +277,9 @@ auth is the `_grange_key` cookie; the socket uses the token instead.
 | GET | `/api/auth/mailbox` | none | Dev/test only (`enable_test_routes`); returns the console mailer's last message for `?to=` |
 | POST | `/api/economy/transaction` | cookie | `{delta}` integer; clamped at zero |
 | POST | `/api/hardware/buy` | cookie | `{item, quantity}` → `{balance, item, count}`. Supplies update the farm count; materials update the account ledger |
+| POST | `/api/decor/buy` | cookie | `{item, quantity}` → `{balance, prop_inventory, count}`. Buys a decoration into the owner's carried `farm_props` |
+| POST | `/api/decor/sell` | cookie | `{item, quantity}` → `{balance, prop_inventory, count}`. Sells a carried decoration back, marking its `farm_props` row sold |
+| POST | `/api/train/buy` | cookie | `{item}` (`train-engine`/`train-cart`/`train-cart-upgrade`) → `{balance, item}` |
 | POST | `/api/admin/item` | admin cookie | Temporary creative spawner: `{item, count}` → `{count, items}` |
 | GET | `/api/realtor` | cookie | `{ok, catalog, owned, materials, balance}` |
 | POST | `/api/realtor/build` | cookie | `{property}` → spends materials + coin and returns `{balance, materials, owned}` |
@@ -333,9 +337,11 @@ Client events:
 | --- | --- | --- | --- | --- |
 | `farmAction` | `{action: FarmAction}` | owner, or visitor while `visitor_edit` | `{seeds}` | `{error, seeds}` |
 | `useCatalyst` | `{item: catalystId}` | farm owner only | `{pending, items}` | `{error, items?}` |
+| `usePotion` | `{item: potionId}` | farm owner only | `{effects, balance?, grown?, farm}` | `{error: reason}` |
 | `gateAction` | `{action: {kind: "toggle_gate", x, y}}` | any joined user | `:ok` | `{error: reason}` |
 | `farmPropAction` | `{action: {kind: "dig", index} \| {kind: "place", asset, x, y}}` | owner, or visitor while `visitor_edit`, or any admin | `:ok` | `{error: reason}` |
 | `barnAction` | `{action: {kind: "deposit" \| "withdraw", item, count}}` | farm owner only | `:ok` | `{error: reason}` |
+| `trainAction` | `{action: {kind: "deposit" \| "withdraw", item, count, cart?}}` | farm owner only | `:ok` | `{error: reason}` |
 | `breweryAction` | `{action: {kind: "insert", item} \| {kind: "remove"} \| {kind: "start"}}` | farm owner only | `{brewery, barn}` | `{error: reason}` |
 | `sellProduce` | `{item: cropId, count: integer}` | farm owner only | `:ok` | `{error: reason}` |
 | `npcIntroSeen` | `{}` | farm owner only | `{npc}` | `{error: reason}` |
@@ -647,6 +653,11 @@ bottom-left feed with game notices.
 - **Composer.** `Enter` opens the composer (`src/chat/ChatInput.tsx`), `Enter`
   sends, `Escape` cancels. `E` is the only interact key now; the old
   `E`/`Enter` alias is gone so Enter can never interact by accident.
+- **Slash commands.** A leading `/` is a command parsed by
+  `src/chat/chatCommands.ts`: a known emote id (`/cheer`, `/wave`, …) runs the
+  wheel's emote path (local pose + room broadcast) and confirms with a
+  `[GRANGE]` notice, and any other slash word is rejected locally with a
+  `[GRANGE]` failed-command notice instead of being sent.
 - **Input freeze.** `isChatComposing()` (`src/chat/chatStore.ts`) makes
   `InputManager` ignore movement/interact keys, and `WalkingScene`,
   `FarmMapScene`, and `FarmToolInput` freeze the player while the composer is
@@ -693,6 +704,7 @@ See `notes/chat.md` for the client flow and test coverage.
 │   ├── useSession.ts          ← session resolution
 │   ├── routes/                ← MainMenu, Login, VerifyEmail, ForgotPassword, ResetPassword, Dashboard, RequireAuth
 │   ├── inventory/             ← hotbar, inventory modal, item registry, keys
+│   ├── effects/               ← mirrored potion bonuses + walk multiplier
 │   ├── emotes/                ← emote-wheel store + T-toggle helpers
 │   ├── chat/                  ← room chat client, composer, typing guard
 │   ├── notifications/         ← bottom-left feed store + component
@@ -718,6 +730,7 @@ See `notes/chat.md` for the client flow and test coverage.
 │       ├── NpcTradeWindow / useNpcTrade / npcStore / npcSocket
 │       ├── marketData / useFarmMarket / MarketWindow / seedShop
 │       ├── realtor* / RealtorWindow ← market-style brewery listing
+│       ├── potionSocket / inventory/potionUse ← owner-only potion use
 │       ├── blackjack* / poker* / tableClient / *Overlay / *Seat ← casino games
 │       ├── roulette* / slots* ← client-side casino games
 │       ├── resources.ts / *Resources.ts ← Excalibur image sources
@@ -755,7 +768,9 @@ See `notes/chat.md` for the client flow and test coverage.
 │   │   ├── farm_fences.ex / farm_gates.ex / farm_props.ex
 │   │   ├── farm_gate_actions.ex ← visitor-safe gate toggle
 │   │   ├── npc_quest.ex / npc_quest_record.ex ← farmhand starter quest
-│   │   ├── realtor.ex / brewery.ex / brewing.ex ← real estate + brew batches
+│   │   ├── realtor.ex / brewery.ex / brewing.ex ← real estate + brew stacks
+│   │   ├── potions.ex / player_effect.ex / player_effects.ex ← potion use + bonuses
+│   │   ├── harvest_luck.ex    ← owner-scoped lucky harvest rewards
 │   │   ├── farm_record.ex / tile.ex / user.ex / session.ex
 │   │   └── farm_fence.ex / farm_gate.ex / farm_prop.ex
 │   ├── lib/grange_web/
@@ -801,14 +816,16 @@ See `notes/chat.md` for the client flow and test coverage.
 | `farm_fences` | `owner` FK, `x`, `y` | Unique `(owner, x, y)`. |
 | `farm_gates` | `owner` FK, `x`, `y`, `direction`, `open` | Unique `(owner, x, y)`. `direction` is `horizontal` or `vertical`. |
 | `farm_sprinklers` | `owner` FK, `x`, `y` | Unique `(owner, x, y)`. `(x, y)` is the top-left tile of the watered 2x2; the object is drawn on that 2x2's shared corner. |
-| `farm_props` | `owner` FK, `source_index`, `asset`, `x`, `y`, `carried` | Unique `(owner, source_index)`. Indices 0–16 map to the starter prop list; index 100 is the realtor-granted brewery. |
+| `farm_props` | `owner` FK, `source_index`, `asset`, `x`, `y`, `carried`, `stored`, `sold` | Unique `(owner, source_index)`. Indices 0–16 map to the starter prop list; index 100 is the realtor-granted brewery; decorations bought or withdrawn from the barn get fresh indices from 1000. A row is placed (`carried`/`stored`/`sold` all false), carried in inventory, stored in the barn, or sold back. |
 | `farm_catalysts` | `owner` FK, `item`, `applies_at` integer ms | One pending overnight catalyst per `(owner, item)`. Removed when dawn applies it. |
 | `npc_quests` | `owner` FK, `stage`, `tomatoes_sold`, `lettuce_sold`, `wheat_sold` | One row per farm. `stage` is `intro`, `tomatoes`, `supplies`, or `complete`; counters cap at 10. |
 | `breweries` | `id`, `owner` FK, `property` default `brewery`, `status` default `idle`, `input_item`, `input_count`, `output_item`, `started_at`, `ready_at`, `last_output`, `last_output_at`, `inserted_at` | Unique `(owner, property)`. Ownership marker and one active brew state; the matching `farm_props` row is the placeable brewery. |
+| `player_effects` | `owner` PK FK → `farms.owner`, `luck`, `speed`, `inserted_at` | Permanent Luck Potion points and Speed Potion stacks (0..4) for one account. Cascades with the farm. |
 
 All foreign keys cascade on farm delete. `Accounts.reset/0` deletes sessions
 then users; `FarmStore.reset/0` deletes tiles, barn items, fences, gates,
-sprinklers, props, pending catalysts, farmhand quests, then farms.
+sprinklers, props, pending catalysts, farmhand quests, player effects, then
+farms.
 `breweries` rows cascade with their farm.
 
 ### 7.2 Wire types (`shared/types.ts`)
@@ -850,8 +867,10 @@ export interface ActiveFarm {
   sprinkler_count: number;
   prop_overrides: Array<{
     index: number; asset: string; x: number; y: number; carried: boolean;
+    stored: boolean; sold: boolean;   // stored in barn / sold back
   }>;
-  prop_inventory: Record<string, number>;
+  prop_inventory: Record<string, number>;           // carried decorations
+  storage: Record<string, number>;                  // barn container
 }
 
 export type FarmAction = {
@@ -896,18 +915,26 @@ It arrives in the `farm:<owner>` join reply (owner only) and in every
 ```ts
 export interface BreweryStatus {
   status: "idle" | "brewing";
-  input_item: string | null;   // wheat, tomato, or lettuce
-  input_count: number;         // 0 or 10
-  output_item: string | null;  // beer, tomato_juice, or lettuce_juice
+  input_item: string | null;   // loaded crop stack, or null
+  input_count: number;         // crops still waiting (0..99)
+  output_item: string | null;  // drink or potion the stack brews
   started_at: number | null;
-  ready_at: number | null;
+  ready_at: number | null;     // current item's finish time
   last_output: string | null;
   last_output_at: number | null;
+}
+
+/** Permanent, owner-only potion bonuses mirrored from `player_effects`. */
+export interface PlayerEffects {
+  luck: number;
+  speed: number;          // stacks, 0..4
+  speed_percent: number;  // 0..20
 }
 ```
 
 `breweryAction` acks return `{brewery, barn}` and the server also broadcasts a
-full `farmUpdate`.
+full `farmUpdate`. The lobby join reply carries the signed-in player's
+`effects`, and every `usePotion` ack replaces them.
 
 ### 7.3 Coordinates, units, and grids
 
@@ -961,18 +988,18 @@ The authoritative TS registry is `shared/crops.ts`; the Elixir mirror is
 | Crop | ID | Variant | Stages | Seed | Sell | Harvest tool | Harvests | Regrow stage | Synergy |
 | --- | --- | --- | ---: | ---: | ---: | --- | ---: | ---: | --- |
 | Wheat | `wheat` | standard | 5 | 2 | 4 | scythe only | 1 | — | pack |
-| Lettuce | `lettuce` | standard | 5 | 4 | 7 | hand or scythe | 1 | — | moisture |
-| Tomato | `tomato` | standard | 5 | 8 | 5 | hand or scythe | 2 | 2 | space |
+| Lettuce | `lettuce` | standard | 5 | 4 | 7 | scythe only | 1 | — | moisture |
+| Tomato | `tomato` | standard | 5 | 8 | 5 | scythe only | 2 | 2 | space |
 | Midas Wheat | `midas_wheat` | rare | 4 | catalyst only | 30 | scythe only | 1 | — | pack |
-| Frost-Crisp Lettuce | `frost_lettuce` | rare | 4 | catalyst only | 45 | hand or scythe | 1 | — | moisture |
-| Sun-Burst Tomato | `sunburst_tomato` | rare | 3 | catalyst only | 24 | hand or scythe | 3 | 1 | space |
+| Frost-Crisp Lettuce | `frost_lettuce` | rare | 4 | catalyst only | 45 | scythe only | 1 | — | moisture |
+| Sun-Burst Tomato | `sunburst_tomato` | rare | 3 | catalyst only | 24 | scythe only | 3 | 1 | space |
 
 Hand-harvest vs scythe:
 
 - The scythe always swings at a planted tile. The server enforces readiness.
-- A **scythe-only** crop clicked with another tool shows a shake and
-  `"<Crop> needs a scythe."`.
-- **Hand or scythe** crops are picked by hand with any non-scythe tool.
+- Every crop is **scythe-only**: clicking a mature crop with any other tool
+  (hoe, seed bag, water bucket) shows a shake and `"<Crop> needs a scythe."`,
+  so crops can never be picked up with the wrong item.
 - Each harvest yields **1** produce item (`Farm.harvest_yield/0` is legacy and
   unused).
 - Regrowing crops stay on the tile and reset to their `regrowStage`.
@@ -1087,6 +1114,14 @@ planted if held, but nothing drops them anymore.
   supply counts, and each stack holds 99; a 100-nail brewery order therefore
   spans two stacks. Materials can be bought while visiting another farm because
   they belong to the signed-in account.
+- The hardware store's **Decorations** tab buys and sells the movable decorations
+  (`DECOR_PROP_ASSETS`: well, bench, sign, barrel, crate, oak/pine/apple trees,
+  daisies, marigolds, blue flowers) through `POST /api/decor/buy` /
+  `POST /api/decor/sell` (`Grange.Decor`). Buy/sell prices live on the server;
+  the client renders `src/world/decorData.ts`. A purchase inserts carried
+  `farm_props` rows with fresh indices; a sale marks carried rows sold, so the
+  default starter prop never reappears. Decorations can also be stored in the
+  barn (unlike the farmhouse, barn, and brewery).
 
 ### 8.6 Farm visibility and visitor editing
 
@@ -1253,22 +1288,38 @@ farm. Its dig/place actions are owner-only even when `visitor_edit` is on, so a
 visitor cannot move it.
 
 Once placed, standing within `BREWERY_REACH` (150px) of its base and pressing
-`E` opens the `BreweryWindow`. The owner can insert 10 standard wheat, tomato,
-or lettuce from the barn; rare mutant crops are rejected with an explanation.
-`Start brew` records `started_at`/`ready_at` (`Grange.Brewing.brew_ms/0`, one
-hour in normal play, shortened by `GRANGE_BREW_MS` in e2e). The farm tick calls
-`Brewing.finish_due/1`, which adds one finished drink to the barn and clears the
-batch. Outputs are `beer`, `tomato_juice`, and `lettuce_juice`; `barnSync`
-mirrors them into the inventory. Brewery actions are owner-only channel events.
+`E` opens the `BreweryWindow`. The owner loads one crop type as a stack (click
+one, Shift-click ten) and starts the batch. `Grange.Brewing` brews **one item
+every 30 seconds** (`brew_ms/0`, shortened by `GRANGE_BREW_MS` in e2e) and
+decrements `input_count` after each finished item; taking the stack back returns
+the unbrewed crops. Recipes:
+
+| Crop | Output |
+| --- | --- |
+| Wheat | `beer` |
+| Tomato | `tomato_juice` |
+| Lettuce | `lettuce_juice` |
+| Midas Wheat | `growth_potion` |
+| Frost-Crisp Lettuce | `capital_gain_potion` |
+| Sun-Burst Tomato | `speed_potion` |
+
+Each finished item also has a **2% chance** to add a bonus `luck_potion` to the
+barn (`Brewing.luck_bonus?/1`). `FarmTick` calls `Brewing.finish_due/1`; outputs
+land in the barn and `barnSync` mirrors drinks and potions into the inventory.
+Brewery actions are owner-only channel events. Potions are drunk from the
+inventory (right-click or click the world) through `usePotion`.
 
 ### 8.13 Barn storage
 
 Clicking the barn (or pressing `E` beside it) opens `BarnWindow`, a container
 backed by `farms.storage`. Shift-click a stack in either panel to move it across
 (player inventory → storage, storage → player inventory); drag also works, and a
-plain click on a stored stack takes it back. Hotbar and grid slots are
-equivalent. The container holds at most 24 distinct items and 999 of one item.
-Barn actions are owner-only channel events.
+plain click on a stored stack takes it back. A dragged stack lands in the exact
+slot it is dropped on (storage or inventory) and a barn stack can be dragged
+between storage slots to reorder; the per-farm slot order is remembered in
+`localStorage` (`barnStorage.ts`) and reconciled against the authoritative
+counts. Hotbar and grid slots are equivalent. The container holds at most 24
+distinct items and 999 of one item. Barn actions are owner-only channel events.
 
 Storage is a **move, not a copy**. `Grange.BarnStorage` applies each action in
 one transaction and `Grange.BarnLedger` takes the stack out of the container
@@ -1277,19 +1328,67 @@ that authoritatively owns it:
 | Item | Moves out of / back into |
 | --- | --- |
 | seeds, materials | `inventory_items` (`Inventory.take/add`) |
-| produce, drinks | `barn_items` (`Barn.remove/add`) |
+| produce, drinks, potions | `barn_items` (`Barn.remove/add`) |
 | rods, fish | `player_items` (`PlayerItems.remove/add`) |
 | livestock | `farms.animals` |
 | fences, gates, sprinklers | `farms.fence_count` / `gate_count` / `sprinkler_count` |
+| decorations | `farm_props` — deposit flips a `carried` row to `stored`, withdrawal flips it back |
 | tools | nothing (the saved layout is the record) |
-| buildings, decor, brewery | refused — their `farm_props` row is the spot |
+| core buildings, brewery | refused — their `farm_props` row is the spot |
 
 A stored stack is therefore not re-added by the client's inventory mirrors
 (`barnSync`, `useFarmObjectInventory`, the seed ledger), and it cannot be spent
 while it sits in storage. On withdrawal the farm broadcast puts mirrored items
-(farm `kind` `crop`, `drink`, `animal`, or `fence`/`gate`/`sprinkler`) back into
-the inventory; `useBarnStorage` only adds the non-mirrored items itself, so the
-stack cannot double.
+(farm `kind` `crop`, `drink`, `potion`, `animal`, decorations, or
+`fence`/`gate`/`sprinkler`) back into the inventory; `useBarnStorage` only adds
+the non-mirrored items itself, so the stack cannot double.
+
+### 8.13 Potions
+
+Potions are barn items produced by the brewery and consumed through the
+owner-only `usePotion` channel event. They only affect the signed-in owner and
+their own farm; visitors can never drink another player's potion.
+
+| Potion | Source | Effect |
+| --- | --- | --- |
+| `luck_potion` | 2% bonus roll on every finished brew | Permanent +1 luck |
+| `growth_potion` | Brew Midas Wheat | Instantly ripens every planted/watered crop |
+| `speed_potion` | Brew Sun-Burst Tomato | Permanent +5% walk speed, max 4 stacks (+20%) |
+| `capital_gain_potion` | Brew Frost-Crisp Lettuce | Instantly credits 10,000 Grangecoin |
+
+Effects live in `player_effects` (`Grange.PlayerEffects`) and mirror to the
+client's `usePlayerEffects` store. Luck adds to fishing rolls, gives a 5% chance
+per point of one extra produce, and a 2% chance per point of a rare seed for the
+harvested crop family (`Grange.HarvestLuck`, capped at +60% / +30%). Speed is
+applied to walking in both `WalkingScene` and `FarmMapScene`. Growth rewrites
+the owner's planted/watered tiles to `ready`; capital updates `users.balance`
+and returns it so the wallet can adopt the server value.
+
+### 8.14 Leading livestock to the train
+
+Livestock is no longer carried in the inventory grid. Buying at the livestock
+market still adds to `farms.animals`, but the animal must be led to the train
+before it can reach the farm:
+
+- Stand at a pen holding an un-led animal and press `E` to attach a **free**
+  lead; up to `LEAD_MAX` (4) animals follow the farmer in a line
+  (`src/world/leadStore.ts`, `src/world/leadFollowers.ts`). Leads persist per
+  tab in `sessionStorage`, so walking between scenes (or a reload) keeps the
+  herd together.
+- Shoveling a placed animal attaches it to the lead instead of the inventory.
+- Load a led animal into a cart from the cargo window's **Led animals** section
+  (`E` at either train while leading opens it). `Grange.FarmTrain` moves animal
+  cargo between `farms.train_cargo` and `farms.animals` in one transaction, so
+  the two stores never double-count, and loading requires the farm to own the
+  animal.
+- The train cannot be boarded while animals are still on the lead; load them
+  first.
+- Withdrawing an animal from a cart puts it back on the lead. On the owner's
+  farm, press `R` to release one animal onto the current tile
+  (`place_animal`), which moves it from `farms.animals` into a `farm_animals`
+  row.
+- Followers are client-local cosmetics: only the owner sees them in their own
+  world, and hub visitors never see another player's led animals.
 
 ### 8.13 Voice chat
 
@@ -1468,8 +1567,8 @@ reason (the repo already has one for a deliberate hook dependency).
   - `GRANGE_GROW_MS=100` → `Farm.grow_ms/0`: a crop ripens in 100ms, not 10s.
   - `GRANGE_TICK_MS=100` → the `FarmTicker` sweep interval, so a watered crop is
     ready on the next sweep instead of the next second.
-  - `GRANGE_BREW_MS=100` → `Brewing.brew_ms/0`: a brewery batch finishes on the
-    next sweep instead of after an hour.
+  - `GRANGE_BREW_MS=100` → `Brewing.brew_ms/0`: a 30-second brew cycle
+    finishes on the next sweep instead of after 30 seconds.
   - `GRANGE_FAST_HASH=1` → the cheap Argon2 parameters `test.exs` uses. The
     suite registers ~50 accounts, and production hashing is a measurable slice
     of that.
@@ -1842,6 +1941,14 @@ runs Gitleaks.
     (`"blackjack"`, `"poker"`) is started in the supervision tree and reset on
     node restart; there is no casino table in SQLite. Tests reset them with
     `Grange.Casino.Table.reset/1`.
+49. **Decorations are movable, tradable, and storable.** `DECOR_PROP_ASSETS`
+    (TS) mirrors `FarmProps.@decor_assets` and `BarnLedger.@decor_items` and
+    `Grange.Decor.@prices`. `Grange.Decor` buys/sells them through carried
+    `farm_props` rows (new indices from 1000; the brewery keeps index 100 and
+    stays owner-only). Barn storage moves a decoration between `carried` and
+    `stored` on the same row, so a stored or sold row still shadows the default
+    starter layout. The farmhouse, barn, and brewery are **not** decorations:
+    they stay put and the barn refuses them. Keep the four lists in sync.
 
 ---
 
@@ -1871,12 +1978,15 @@ them silently as part of an unrelated change; mention them in the PR.
 
 - Settings, whitelist management, and some market tabs (`tools`, `train`) are
   stubs.
-- Brewery outputs (`beer`, `tomato_juice`, `lettuce_juice`) have no market
-  listing yet, so they can be owned but not sold.
+- Brewery outputs (`beer`, `tomato_juice`, `lettuce_juice`, and the four
+  potions) have no market listing yet. Drinks can be owned but not sold;
+  potions are consumable but cannot be sold.
 - Sun-Burst Tomato's extra 10% bonus seed is declared in the registry, but
-  harvests no longer roll any rare/bonus seeds.
+  standard harvests no longer roll any rare/bonus seeds. Only a Luck Potion's
+  `HarvestLuck` roll can find a rare seed.
 - Rare-crop catalysts are dev/admin-only for now (no market or drop source);
-  admins get all three on lobby join and e2e uses the dev grant route.
+  admins get all three on lobby join and e2e uses the dev grant route. Potions
+  that brew from rare crops inherit that gate.
 - Server-side passive watering for Frost-Crisp Lettuce is not implemented, and
   nothing else models it either (the old client-local simulation is gone).
 - Server growth calculation does not include lettuce moisture retention; the
@@ -1894,6 +2004,9 @@ them silently as part of an unrelated change; mention them in the PR.
   rectangle), no marketplace cameo, and no per-crop partial hand-ins. His
   seed bundles are bought through `/api/inventory/buy`, so they share the
   market's stock cap and server pricing.
+- Led livestock is client-local: hub visitors never see another player's herd,
+  and abandoning a lead leaves the animal as a carried `farms.animals` count
+  that can only be led again at a livestock pen.
 - `User.createdAt` in `shared/auth.ts` does not match the server payload.
 - The economy trusts client-supplied deltas; it is a game, not a ledger.
 - Roulette and slots are entirely client-side; only the resulting wallet delta

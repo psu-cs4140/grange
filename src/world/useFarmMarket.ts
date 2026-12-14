@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { isTrainUpgradeId, type TrainUpgradeId } from "../../shared/train";
 import { countItem, useInventoryStore } from "../inventory/inventoryStore";
 import type { ItemId } from "../inventory/items";
 import { MATERIAL_ITEMS } from "../inventory/materialItems";
@@ -12,6 +13,7 @@ import type { MarketItemControl } from "./MarketWindow";
 import { MARKET_ITEMS, type MarketId, type MarketItemId } from "./marketData";
 import { seedPurchaseCap } from "./seedPurchase";
 import { orderSeeds } from "./seedShop";
+import { trainUpgradeControl } from "./trainDepotControls";
 import { useEconomyBalance } from "./useEconomy";
 
 /** Market seed id -> the inventory item it grants. */
@@ -125,6 +127,32 @@ export function useFarmMarket(target: string | undefined, isOwner: boolean) {
 		}
 	}
 
+	async function buyTrain(id: TrainUpgradeId) {
+		if (!isOwner) return;
+		const item = MARKET_ITEMS[id];
+		try {
+			const res = await fetch("/api/train/buy", {
+				method: "POST",
+				credentials: "same-origin",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ item: id }),
+			});
+			const data = (await res.json()) as {
+				ok: boolean;
+				error?: string;
+				balance?: number;
+			};
+			if (!res.ok || !data.ok || data.balance === undefined) {
+				setMarketMessage(data.error ?? "Purchase failed.");
+				return;
+			}
+			economy.setBalance(data.balance);
+			setMarketMessage(`Bought the ${item.name}.`);
+		} catch {
+			setMarketMessage("Could not reach the train depot.");
+		}
+	}
+
 	function sellProduce(id: MarketItemId, quantity: number) {
 		if (!target || quantity < 1) return;
 		const item = MARKET_ITEMS[id];
@@ -232,6 +260,11 @@ export function useFarmMarket(target: string | undefined, isOwner: boolean) {
 								void buyHardware(itemId, quantity),
 						},
 					];
+				}
+				if (isTrainUpgradeId(item.id)) {
+					const id = item.id;
+					const control = trainUpgradeControl(id, farm?.train, isOwner, balance);
+					return [item.id, { ...control, onAction: () => void buyTrain(id) }];
 				}
 				if (HARDWARE_MATERIALS.includes(item.id as ItemId)) {
 					const itemId = item.id as ItemId;

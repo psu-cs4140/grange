@@ -101,6 +101,41 @@ export const MOVABLE_PROP_ASSETS: readonly MovablePropKey[] = [
 export const isMovablePropAsset = (asset: string): asset is MovablePropKey =>
 	MOVABLE_PROP_ASSETS.includes(asset as MovablePropKey);
 
+/**
+ * Movable props that are also tradable decorations: they can be bought and
+ * sold at the market and stored in the barn. The core buildings (farmhouse,
+ * barn) and the realtor's brewery stay put and are absent here.
+ */
+export type DecorPropKey =
+	| "well"
+	| "bench"
+	| "sign"
+	| "barrel"
+	| "crate"
+	| "oak-tree"
+	| "pine-tree"
+	| "apple-tree"
+	| "daisies"
+	| "marigolds"
+	| "blue-flowers";
+
+export const DECOR_PROP_ASSETS: readonly DecorPropKey[] = [
+	"well",
+	"bench",
+	"sign",
+	"barrel",
+	"crate",
+	"oak-tree",
+	"pine-tree",
+	"apple-tree",
+	"daisies",
+	"marigolds",
+	"blue-flowers",
+];
+
+export const isDecorPropAsset = (asset: string): asset is DecorPropKey =>
+	DECOR_PROP_ASSETS.includes(asset as DecorPropKey);
+
 /** Props the owning scene animates itself (currently only the train), so the
  * static prop renderers must skip drawing a still copy of them. */
 export const ANIMATED_PROPS: ReadonlySet<string> = new Set<string>([
@@ -173,6 +208,24 @@ export function isNearFarmTrain(x: number, y: number): boolean {
 	return (
 		Math.hypot(x - nearestX, y - FARM_TRAIN_STOP.y) <= MAX_INTERACTION_DISTANCE
 	);
+}
+
+/** Where the train's front half (the engine) meets its rear half (the carts).
+ * The engine boards the train; the carts load cargo. */
+export const FARM_TRAIN_CART_SPLIT =
+	(FARM_TRAIN_STOP.x + FARM_TRAIN_ENGINE_STOP.x) / 2;
+
+/** True when the player stands at the engine end of the train, where boarding
+ * lives. Both halves keep the full band reach so the arrival spawn still shows
+ * a prompt. */
+export function isNearFarmTrainEngine(x: number, y: number): boolean {
+	return x >= FARM_TRAIN_CART_SPLIT && isNearFarmTrain(x, y);
+}
+
+/** True when the player stands at the cart end of the train, where the cargo
+ * window lives. */
+export function isNearFarmTrainCart(x: number, y: number): boolean {
+	return x < FARM_TRAIN_CART_SPLIT && isNearFarmTrain(x, y);
 }
 
 /** Edit these rules to redraw the 64px terrain grid. */

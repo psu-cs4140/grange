@@ -185,7 +185,8 @@ defmodule Grange.Crops do
   def family(_), do: :tomato
 
   @doc """
-  True when `tool` may harvest the mature crop. All crops require the scythe.
+  True when `tool` may harvest the mature crop. Every crop requires the scythe;
+  the bucket, hoe, and seeds cannot pick crops up.
   """
   @spec can_harvest?(crop_id(), tool() | nil) :: boolean()
   def can_harvest?(_id, tool), do: tool == :scythe

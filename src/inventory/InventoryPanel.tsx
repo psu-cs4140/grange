@@ -63,8 +63,8 @@ export function InventoryPanel() {
 							))}
 						</section>
 						<p className="inv-hint">
-							Drag or shift-click to move · stacks merge · right-click a stack
-							to split half
+							Drag or shift-click to move · stacks merge · right-click a potion
+							or catalyst to use it, other stacks to split
 						</p>
 						<AdminSpawner />
 					</div>
