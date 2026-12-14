@@ -35,6 +35,8 @@ import {
 	WALT_REACH,
 } from "./marketplaceWalt";
 import { useGameStore } from "../store";
+import { useInventoryStore } from "../inventory/inventoryStore";
+import { useLeadStore } from "./leadStore";
 import { useNpcStore } from "./npcStore";
 import {
 	type SceneActivationData,
@@ -67,9 +69,15 @@ export class MarketplaceScene extends WalkingScene {
 			interactions: [
 				{
 					position: ex.vec(MARKETPLACE_TRAIN_STOP.x, MARKETPLACE_TRAIN_STOP.y),
-					prompt: "Press E to board the train",
+					prompt: "Press E to board the train or load animals",
 					canInteract: () => this.train?.canBoard() ?? false,
-					action: onOpenTravel,
+					action: () => {
+						if (useLeadStore.getState().animals.length > 0) {
+							useInventoryStore.getState().setTrainCargoOpen(true);
+						} else {
+							onOpenTravel();
+						}
+					},
 				},
 				{
 					position: ex.vec(MARKETPLACE_TRAIN_DEPOT.x, MARKETPLACE_TRAIN_DEPOT.y),

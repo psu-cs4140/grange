@@ -19,7 +19,6 @@ export function useFarmObjectInventory(
 	const gateCount = farm?.gate_count;
 	const sprinklerCount = farm?.sprinkler_count;
 	const propInventory = farm?.prop_inventory;
-	const ownedAnimals = farm?.animals;
 	const goods = farm?.livestock_goods;
 	useEffect(() => {
 		if (!inventoryHydrated || !goods || !isOwner) return;
@@ -46,11 +45,12 @@ export function useFarmObjectInventory(
 		for (const asset of MOVABLE_PROP_ASSETS)
 			setItemCount(asset, propInventory[asset] ?? 0);
 	}, [propInventory, isOwner, inventoryHydrated, setItemCount]);
+	// Livestock lives on a lead now, never in the inventory grid. Clear any
+	// stacks persisted by the old mirror so the grid can't show a second copy.
 	useEffect(() => {
-		if (!inventoryHydrated || !ownedAnimals || !isOwner) return;
-		for (const pen of livestockPens)
-			setItemCount(pen.id, ownedAnimals[pen.id] ?? 0);
-	}, [ownedAnimals, isOwner, inventoryHydrated, setItemCount]);
+		if (!inventoryHydrated || !isOwner) return;
+		for (const pen of livestockPens) setItemCount(pen.id, 0);
+	}, [isOwner, inventoryHydrated, setItemCount]);
 }
 
 export function useFarmItemNotices(heldItem: string | null): void {

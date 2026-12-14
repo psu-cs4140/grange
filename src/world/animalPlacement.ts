@@ -2,6 +2,7 @@ import type { ActiveFarm } from "../../shared/types";
 import type { BlockRegistry } from "./blocking";
 import { emitFarmAction } from "../socket";
 import type { AnimalId } from "./livestockData";
+import { useLeadStore } from "./leadStore";
 import { ownsFarmTile, TILE_SIZE } from "./mapData";
 
 const animalIds: readonly AnimalId[] = ["cow", "hen", "sheep", "pig"];
@@ -56,11 +57,34 @@ export function pickupAnimal(
 	id: number,
 	report: (text: string) => void,
 ): void {
-	emitFarmAction(owner, { kind: "remove_animal", x, y, animal_id: id }, (result) =>
-		report(
-			result.ok
-				? `${animal} returned to inventory.`
-				: (result.error ?? `Could not pick up ${animal}.`),
-		),
-	);
+	emitFarmAction(owner, { kind: "remove_animal", x, y, animal_id: id }, (result) => {
+		if (result.ok) {
+			const attached = useLeadStore.getState().attach(animal);
+			report(
+				attached
+					? `Leading your ${animal}. Press R to release it here, or load it onto the train.`
+					: `Your lead is full; your ${animal} is waiting with the herd.`,
+			);
+			return;
+		}
+		report(result.error ?? `Could not pick up ${animal}.`);
+	});
+}
+
+/** Puts one led animal down on the given farm tile. */
+export function releaseLedAnimal(
+	owner: string,
+	animal: AnimalId,
+	x: number,
+	y: number,
+	report: (text: string) => void,
+): void {
+	emitFarmAction(owner, { kind: "place_animal", animal, x, y }, (result) => {
+		if (result.ok) {
+			useLeadStore.getState().detach(animal);
+			report(`Released your ${animal} onto the farm.`);
+			return;
+		}
+		report(result.error ?? `Could not release ${animal}.`);
+	});
 }

@@ -14,7 +14,9 @@ import {
 	TRAVEL_TIMEOUT,
 	uniqueName,
 	unlockTrain,
+	waitForEmote,
 	waitForFarmPeer,
+	waitForHubPeer,
 	waitForWorld,
 	walkUntilPrompt,
 } from "./helpers";
@@ -134,4 +136,31 @@ test("Enter opens chat, typing freezes the farmer, and E still interacts", async
 	// E still opens the farmhouse menu.
 	await page.keyboard.press("e");
 	await expect(page.getByTestId("house-menu")).toBeVisible();
+});
+
+test("slash emotes reach the room and unknown commands are rejected", async ({
+	twoPlayers,
+}) => {
+	test.setTimeout(120_000);
+
+	const [emoter, watcher] = await twoPlayers();
+	const emoterName = uniqueName("Slash-Emoter");
+	const watcherName = uniqueName("Slash-Watcher");
+
+	// The hub emote channel needs train access, same as the emotes spec.
+	await registerFast(emoter, emoterName, { area: "marketplace", train: true });
+	await registerFast(watcher, watcherName, { area: "marketplace", train: true });
+
+	await waitForHubPeer(emoter, watcherName);
+	await waitForHubPeer(watcher, emoterName);
+
+	// `/cheer` plays the same emote as the wheel, delivered to the room.
+	await sendChat(emoter, "/cheer");
+	await waitForEmote(watcher, emoterName, "cheer");
+	await expectGameNotice(emoter, "You cheer.");
+
+	// An unknown command never leaves the sender; it reports the failure.
+	await sendChat(emoter, "/fly");
+	await expectGameNotice(emoter, "Unknown command /fly");
+	await expectNoChatLine(watcher, "/fly");
 });

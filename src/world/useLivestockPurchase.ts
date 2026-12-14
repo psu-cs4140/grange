@@ -1,15 +1,13 @@
 import { useState } from "react";
-import { useInventoryStore } from "../inventory/inventoryStore";
 import { useGameStore } from "../store";
 import { economy } from "./EconomyManager";
 import { livestockPens, type AnimalId } from "./livestockData";
 
-/** Keeps the HTTP purchase and inventory update out of the scene renderer. */
+/** Keeps the HTTP purchase and farm-count update out of the scene renderer. */
 export function useLivestockPurchase(isOwner: boolean, username: string) {
 	const [selected, select] = useState<AnimalId | null>(null);
 	const [message, setMessage] = useState<string | null>(null);
 	const [busy, setBusy] = useState(false);
-	const setItemCount = useInventoryStore((state) => state.setItemCount);
 	const pen = livestockPens.find((candidate) => candidate.id === selected);
 
 	async function buy() {
@@ -45,8 +43,9 @@ export function useLivestockPurchase(isOwner: boolean, username: string) {
 					...current,
 					animals: { ...current.animals, [pen.id]: result.owned },
 				});
-			setItemCount(pen.id, result.owned);
-			setMessage(`${pen.name} purchased! It is now in your inventory.`);
+			setMessage(
+				`${pen.name} purchased! Close this, then press E at its pen to lead it to the train.`,
+			);
 		} catch {
 			setMessage("Could not reach the livestock market server.");
 		} finally {
