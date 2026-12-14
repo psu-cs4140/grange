@@ -5,8 +5,8 @@ import {
 	FISH,
 	FISH_ORDER,
 	type FishId,
-	RODS,
 	ROD_ORDER,
+	RODS,
 	type RodId,
 } from "./fishingData";
 import { TRAIN_MARKET_ITEMS } from "./trainDepotData";
@@ -28,7 +28,8 @@ export type MarketCategoryId =
 	| "supplies"
 	| "equipment"
 	| "build"
-	| "materials";
+	| "materials"
+	| "decor";
 
 /**
  * A good that can be traded at a market. Produce ids double as crop ids, and
@@ -274,6 +275,13 @@ export const MARKET_CATEGORIES: Record<MarketCategoryId, MarketCategory> = {
 		items: ["fence", "gate"],
 		slots: 8,
 	},
+	decor: {
+		id: "decor",
+		label: "Decorations",
+		description: "Buy decorations, or sell carried pieces back.",
+		items: [],
+		slots: 12,
+	},
 };
 
 export interface MarketDefinition {
@@ -300,7 +308,7 @@ export const MARKETS: Record<Exclude<MarketId, "butcher">, MarketDefinition> = {
 	hardware: {
 		id: "hardware",
 		title: "Hardware Store",
-		categories: ["materials", "equipment", "build", "supplies"],
+		categories: ["materials", "equipment", "build", "supplies", "decor"],
 		defaultCategory: "materials",
 	},
 	"train-depot": {
@@ -318,21 +326,4 @@ export function clampQuantity(value: number, max: number): number {
 	return Math.min(Math.max(1, Math.floor(value)), upper);
 }
 
-/** The server caps every seed stack at this many seeds. */
-export const MAX_SEED_STACK = 99;
-
-/**
- * The most seeds a buyer can purchase in one order. Limited by what their
- * balance affords and the remaining room in the seed stack; returns 0 when
- * even a single seed is out of reach.
- */
-export function maxSeedPurchase(
-	price: number,
-	balance: number,
-	owned: number,
-): number {
-	if (!Number.isFinite(price) || price <= 0) return 0;
-	const affordable = Math.floor(Math.max(0, balance) / price);
-	const room = Math.max(0, MAX_SEED_STACK - Math.max(0, Math.floor(owned)));
-	return Math.max(0, Math.min(affordable, room));
-}
+export { MAX_SEED_STACK, maxSeedPurchase } from "./seedPurchase";

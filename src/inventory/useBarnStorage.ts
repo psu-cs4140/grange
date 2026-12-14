@@ -36,7 +36,8 @@ export interface BarnStorageControls {
 /**
  * Deposit/withdraw actions for the barn window. The server owns storage, so
  * each move is optimistic locally and reconciled against the `farmUpdate`
- * broadcast; a rejected move restores the player inventory.
+ * broadcast; a rejected move restores the player inventory. Slot positions are
+ * remembered per farm so a deposit lands where it was dropped.
  */
 export function useBarnStorage(owner: string): BarnStorageControls {
 	const storage = useGameStore((s) => s.activeFarm?.storage ?? EMPTY_STORAGE);
@@ -100,7 +101,7 @@ export function useBarnStorage(owner: string): BarnStorageControls {
 		const amount = Math.min(stored, room);
 		// Farm-mirrored items (produce, livestock, supplies) return to the
 		// inventory through the farm broadcast; adding them here too would
-		// double the stack.
+		// double the stack. Remember the drop slot so the mirror lands there.
 		const mirrored = isFarmMirroredItem(item);
 		if (mirrored && target) {
 			setPreferredDropTarget(item, target);

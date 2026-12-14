@@ -24,7 +24,15 @@ defmodule Grange.FarmPropStoreTest do
              })
 
     assert Enum.find(view.prop_overrides, &(&1.index == 0)) ==
-             %{index: 0, asset: "farmhouse", x: 210, y: 260, carried: false}
+             %{
+               index: 0,
+               asset: "farmhouse",
+               x: 210,
+               y: 260,
+               carried: false,
+               stored: false,
+               sold: false
+             }
   end
 
   test "well and sign can be dug up, carried, placed, and reloaded per farm" do
@@ -51,7 +59,15 @@ defmodule Grange.FarmPropStoreTest do
     assert view.prop_inventory == %{"sign" => 1}
 
     assert Enum.find(view.prop_overrides, &(&1.index == 2)) ==
-             %{index: 2, asset: "well", x: 480, y: 416, carried: false}
+             %{
+               index: 2,
+               asset: "well",
+               x: 480,
+               y: 416,
+               carried: false,
+               stored: false,
+               sold: false
+             }
 
     assert FarmStore.view("Alice").prop_overrides == view.prop_overrides
   end

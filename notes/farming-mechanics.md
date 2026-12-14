@@ -10,20 +10,19 @@ If you change a value, change it in both places and update this table.
 | Crop Name | ID | Tier | Stages | Seed Cost | Sell Value | Harvest Tool | Regrowth | Unique Grid Mechanic (Orthogonal `N, S, E, W`) | Synergy Condition |
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :--- | :--- |
 | **Wheat** | `wheat` | Standard | 5 (`0`–`4`) | 3c | 6c | **Scythe Only** | Single harvest | **Pack Mentality:** `+5%` growth speed per adjacent Wheat/Midas Wheat (max `+20%`). | Adjacent to `>= 2` Wheat tiles |
-| **Lettuce** | `lettuce` | Standard | 5 (`0`–`4`) | 6c | 12c | Hand or Scythe | Single harvest | **Moisture Sponge:** while watered, its 4 orthogonal neighbors decay moisture `25%` slower. | Hydrating `>= 1` adjacent crop |
-| **Tomato** | `tomato` | Standard | 5 (`0`–`4`) | 12c | 15c *(x2 = 30c)* | Hand or Scythe | `2` harvests *(regrows from Stage `2`)* | **Space-Hungry:** `-20%` growth speed if touching any Tomato; `+15%` growth speed if touching any Lettuce. | Adjacent to `>= 1` Lettuce and `0` Tomatoes |
+| **Lettuce** | `lettuce` | Standard | 5 (`0`–`4`) | 6c | 12c | **Scythe Only** | Single harvest | **Moisture Sponge:** while watered, its 4 orthogonal neighbors decay moisture `25%` slower. | Hydrating `>= 1` adjacent crop |
+| **Tomato** | `tomato` | Standard | 5 (`0`–`4`) | 12c | 15c *(x2 = 30c)* | **Scythe Only** | `2` harvests *(regrows from Stage `2`)* | **Space-Hungry:** `-20%` growth speed if touching any Tomato; `+15%` growth speed if touching any Lettuce. | Adjacent to `>= 1` Lettuce and `0` Tomatoes |
 | **Midas Wheat** | `midas_wheat` | Rare Catalyst | 4 (`0`–`3`) | *Catalyst Only* | 30c | **Scythe Only** | Single harvest | **Combo Booster:** grants `+3` to `comboCount` and refreshes the timer on harvest. Counts toward Wheat adjacency. | *N/A (Mutant)* |
-| **Frost-Crisp Lettuce** | `frost_lettuce` | Rare Catalyst | 4 (`0`–`3`) | *Catalyst Only* | 45c | Hand or Scythe | Single harvest | **Living Sprinkler:** while left unharvested at Stage `3`, waters all 4 orthogonal neighbors at the start of each cycle. | *N/A (Mutant)* |
-| **Sun-Burst Tomato** | `sunburst_tomato` | Rare Catalyst | 3 (`0`–`2`) | *Catalyst Only* | 24c *(x3 = 72c)* | Hand or Scythe | `3` harvests *(regrows from Stage `1`)* | **Self-Seeding:** the registry declares a `10%` bonus seed roll, but the harvest path does not apply it yet. | *N/A (Mutant)* |
+| **Frost-Crisp Lettuce** | `frost_lettuce` | Rare Catalyst | 4 (`0`–`3`) | *Catalyst Only* | 45c | **Scythe Only** | Single harvest | **Living Sprinkler:** while left unharvested at Stage `3`, waters all 4 orthogonal neighbors at the start of each cycle. | *N/A (Mutant)* |
+| **Sun-Burst Tomato** | `sunburst_tomato` | Rare Catalyst | 3 (`0`–`2`) | *Catalyst Only* | 24c *(x3 = 72c)* | **Scythe Only** | `3` harvests *(regrows from Stage `1`)* | **Self-Seeding:** the registry declares a `10%` bonus seed roll, but the harvest path does not apply it yet. | *N/A (Mutant)* |
 
 Harvest tool notes:
 
-- The scythe is the universal harvest swing: using it on any planted tile
+- The scythe is the only tool that harvests; using it on any planted tile
   dispatches a harvest, and the server enforces readiness.
-- A **Scythe Only** crop clicked with any other tool shows a shake prompt
-  (`"<Crop> needs a scythe."`) and does not harvest.
-- **Hand or Scythe** crops are picked by hand when clicked with any non-scythe
-  tool, and can also be cut with the scythe.
+- A crop clicked with any other tool (hoe, seed bag, water bucket) shows a
+  shake prompt (`"<Crop> needs a scythe."`) and does not harvest, so crops can
+  never be picked up with the wrong item.
 - Every harvest yields **1** produce item. Regrowing crops keep the tile and
   resume growing from their reset stage instead of clearing it.
 

@@ -277,6 +277,8 @@ auth is the `_grange_key` cookie; the socket uses the token instead.
 | GET | `/api/auth/mailbox` | none | Dev/test only (`enable_test_routes`); returns the console mailer's last message for `?to=` |
 | POST | `/api/economy/transaction` | cookie | `{delta}` integer; clamped at zero |
 | POST | `/api/hardware/buy` | cookie | `{item, quantity}` → `{balance, item, count}`. Supplies update the farm count; materials update the account ledger |
+| POST | `/api/decor/buy` | cookie | `{item, quantity}` → `{balance, prop_inventory, count}`. Buys a decoration into the owner's carried `farm_props` |
+| POST | `/api/decor/sell` | cookie | `{item, quantity}` → `{balance, prop_inventory, count}`. Sells a carried decoration back, marking its `farm_props` row sold |
 | POST | `/api/train/buy` | cookie | `{item}` (`train-engine`/`train-cart`/`train-cart-upgrade`) → `{balance, item}` |
 | POST | `/api/admin/item` | admin cookie | Temporary creative spawner: `{item, count}` → `{count, items}` |
 | GET | `/api/realtor` | cookie | `{ok, catalog, owned, materials, balance}` |
@@ -809,7 +811,7 @@ See `notes/chat.md` for the client flow and test coverage.
 | `farm_fences` | `owner` FK, `x`, `y` | Unique `(owner, x, y)`. |
 | `farm_gates` | `owner` FK, `x`, `y`, `direction`, `open` | Unique `(owner, x, y)`. `direction` is `horizontal` or `vertical`. |
 | `farm_sprinklers` | `owner` FK, `x`, `y` | Unique `(owner, x, y)`. `(x, y)` is the top-left tile of the watered 2x2; the object is drawn on that 2x2's shared corner. |
-| `farm_props` | `owner` FK, `source_index`, `asset`, `x`, `y`, `carried` | Unique `(owner, source_index)`. Indices 0–16 map to the starter prop list; index 100 is the realtor-granted brewery. |
+| `farm_props` | `owner` FK, `source_index`, `asset`, `x`, `y`, `carried`, `stored`, `sold` | Unique `(owner, source_index)`. Indices 0–16 map to the starter prop list; index 100 is the realtor-granted brewery; decorations bought or withdrawn from the barn get fresh indices from 1000. A row is placed (`carried`/`stored`/`sold` all false), carried in inventory, stored in the barn, or sold back. |
 | `farm_catalysts` | `owner` FK, `item`, `applies_at` integer ms | One pending overnight catalyst per `(owner, item)`. Removed when dawn applies it. |
 | `npc_quests` | `owner` FK, `stage`, `tomatoes_sold`, `lettuce_sold`, `wheat_sold` | One row per farm. `stage` is `intro`, `tomatoes`, `supplies`, or `complete`; counters cap at 10. |
 | `breweries` | `id`, `owner` FK, `property` default `brewery`, `status` default `idle`, `input_item`, `input_count`, `output_item`, `started_at`, `ready_at`, `last_output`, `last_output_at`, `inserted_at` | Unique `(owner, property)`. Ownership marker and one active brew state; the matching `farm_props` row is the placeable brewery. |
@@ -860,8 +862,10 @@ export interface ActiveFarm {
   sprinkler_count: number;
   prop_overrides: Array<{
     index: number; asset: string; x: number; y: number; carried: boolean;
+    stored: boolean; sold: boolean;   // stored in barn / sold back
   }>;
-  prop_inventory: Record<string, number>;
+  prop_inventory: Record<string, number>;           // carried decorations
+  storage: Record<string, number>;                  // barn container
 }
 
 export type FarmAction = {
@@ -979,18 +983,18 @@ The authoritative TS registry is `shared/crops.ts`; the Elixir mirror is
 | Crop | ID | Variant | Stages | Seed | Sell | Harvest tool | Harvests | Regrow stage | Synergy |
 | --- | --- | --- | ---: | ---: | ---: | --- | ---: | ---: | --- |
 | Wheat | `wheat` | standard | 5 | 2 | 4 | scythe only | 1 | — | pack |
-| Lettuce | `lettuce` | standard | 5 | 4 | 7 | hand or scythe | 1 | — | moisture |
-| Tomato | `tomato` | standard | 5 | 8 | 5 | hand or scythe | 2 | 2 | space |
+| Lettuce | `lettuce` | standard | 5 | 4 | 7 | scythe only | 1 | — | moisture |
+| Tomato | `tomato` | standard | 5 | 8 | 5 | scythe only | 2 | 2 | space |
 | Midas Wheat | `midas_wheat` | rare | 4 | catalyst only | 30 | scythe only | 1 | — | pack |
-| Frost-Crisp Lettuce | `frost_lettuce` | rare | 4 | catalyst only | 45 | hand or scythe | 1 | — | moisture |
-| Sun-Burst Tomato | `sunburst_tomato` | rare | 3 | catalyst only | 24 | hand or scythe | 3 | 1 | space |
+| Frost-Crisp Lettuce | `frost_lettuce` | rare | 4 | catalyst only | 45 | scythe only | 1 | — | moisture |
+| Sun-Burst Tomato | `sunburst_tomato` | rare | 3 | catalyst only | 24 | scythe only | 3 | 1 | space |
 
 Hand-harvest vs scythe:
 
 - The scythe always swings at a planted tile. The server enforces readiness.
-- A **scythe-only** crop clicked with another tool shows a shake and
-  `"<Crop> needs a scythe."`.
-- **Hand or scythe** crops are picked by hand with any non-scythe tool.
+- Every crop is **scythe-only**: clicking a mature crop with any other tool
+  (hoe, seed bag, water bucket) shows a shake and `"<Crop> needs a scythe."`,
+  so crops can never be picked up with the wrong item.
 - Each harvest yields **1** produce item (`Farm.harvest_yield/0` is legacy and
   unused).
 - Regrowing crops stay on the tile and reset to their `regrowStage`.
@@ -1105,6 +1109,14 @@ planted if held, but nothing drops them anymore.
   supply counts, and each stack holds 99; a 100-nail brewery order therefore
   spans two stacks. Materials can be bought while visiting another farm because
   they belong to the signed-in account.
+- The hardware store's **Decorations** tab buys and sells the movable decorations
+  (`DECOR_PROP_ASSETS`: well, bench, sign, barrel, crate, oak/pine/apple trees,
+  daisies, marigolds, blue flowers) through `POST /api/decor/buy` /
+  `POST /api/decor/sell` (`Grange.Decor`). Buy/sell prices live on the server;
+  the client renders `src/world/decorData.ts`. A purchase inserts carried
+  `farm_props` rows with fresh indices; a sale marks carried rows sold, so the
+  default starter prop never reappears. Decorations can also be stored in the
+  barn (unlike the farmhouse, barn, and brewery).
 
 ### 8.6 Farm visibility and visitor editing
 
@@ -1297,9 +1309,12 @@ inventory (right-click or click the world) through `usePotion`.
 Clicking the barn (or pressing `E` beside it) opens `BarnWindow`, a container
 backed by `farms.storage`. Shift-click a stack in either panel to move it across
 (player inventory → storage, storage → player inventory); drag also works, and a
-plain click on a stored stack takes it back. Hotbar and grid slots are
-equivalent. The container holds at most 24 distinct items and 999 of one item.
-Barn actions are owner-only channel events.
+plain click on a stored stack takes it back. A dragged stack lands in the exact
+slot it is dropped on (storage or inventory) and a barn stack can be dragged
+between storage slots to reorder; the per-farm slot order is remembered in
+`localStorage` (`barnStorage.ts`) and reconciled against the authoritative
+counts. Hotbar and grid slots are equivalent. The container holds at most 24
+distinct items and 999 of one item. Barn actions are owner-only channel events.
 
 Storage is a **move, not a copy**. `Grange.BarnStorage` applies each action in
 one transaction and `Grange.BarnLedger` takes the stack out of the container
@@ -1312,13 +1327,14 @@ that authoritatively owns it:
 | rods, fish | `player_items` (`PlayerItems.remove/add`) |
 | livestock | `farms.animals` |
 | fences, gates, sprinklers | `farms.fence_count` / `gate_count` / `sprinkler_count` |
+| decorations | `farm_props` — deposit flips a `carried` row to `stored`, withdrawal flips it back |
 | tools | nothing (the saved layout is the record) |
-| buildings, decor, brewery | refused — their `farm_props` row is the spot |
+| core buildings, brewery | refused — their `farm_props` row is the spot |
 
 A stored stack is therefore not re-added by the client's inventory mirrors
 (`barnSync`, `useFarmObjectInventory`, the seed ledger), and it cannot be spent
 while it sits in storage. On withdrawal the farm broadcast puts mirrored items
-(farm `kind` `crop`, `drink`, `potion`, `animal`, or
+(farm `kind` `crop`, `drink`, `potion`, `animal`, decorations, or
 `fence`/`gate`/`sprinkler`) back into the inventory; `useBarnStorage` only adds
 the non-mirrored items itself, so the stack cannot double.
 
@@ -1894,6 +1910,14 @@ runs Gitleaks.
     (`"blackjack"`, `"poker"`) is started in the supervision tree and reset on
     node restart; there is no casino table in SQLite. Tests reset them with
     `Grange.Casino.Table.reset/1`.
+49. **Decorations are movable, tradable, and storable.** `DECOR_PROP_ASSETS`
+    (TS) mirrors `FarmProps.@decor_assets` and `BarnLedger.@decor_items` and
+    `Grange.Decor.@prices`. `Grange.Decor` buys/sells them through carried
+    `farm_props` rows (new indices from 1000; the brewery keeps index 100 and
+    stays owner-only). Barn storage moves a decoration between `carried` and
+    `stored` on the same row, so a stored or sold row still shadows the default
+    starter layout. The farmhouse, barn, and brewery are **not** decorations:
+    they stay put and the barn refuses them. Keep the four lists in sync.
 
 ---
 
