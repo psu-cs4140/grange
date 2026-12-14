@@ -29,6 +29,7 @@ export function useWorldTelemetry(input: {
 			"data-npc-stage": input.npcStage,
 			...voice.attrs,
 			"data-sprinklers": sprinklers,
+			"data-horse": input.farm?.horse ?? "",
 		},
 	};
 }

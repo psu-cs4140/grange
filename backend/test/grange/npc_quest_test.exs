@@ -56,6 +56,36 @@ defmodule Grange.NpcQuestTest do
     assert stock("Alice", "tomato") == 0
   end
 
+  test "the tomato hand-in hands over the farm's first horse" do
+    register("Alice")
+    NpcQuest.intro_seen("Alice")
+    Barn.add("Alice", "tomato", 10)
+
+    assert FarmStore.view("Alice").horse == nil
+    assert {:ok, _} = NpcQuest.sell("Alice", "tomato")
+    assert FarmStore.view("Alice").horse == "blackhorse"
+  end
+
+  test "a farm that already owns a horse keeps its own colour" do
+    register("Alice")
+    FarmStore.set_horse("Alice", "whitehorse")
+    NpcQuest.intro_seen("Alice")
+    Barn.add("Alice", "tomato", 10)
+
+    assert {:ok, _} = NpcQuest.sell("Alice", "tomato")
+    assert FarmStore.view("Alice").horse == "whitehorse"
+  end
+
+  test "the later hand-ins never hand over a second horse" do
+    register("Alice")
+    NpcQuest.force("Alice", %{"counters" => %{"tomatoes" => 10}})
+    Barn.add("Alice", "lettuce", 10)
+
+    assert FarmStore.view("Alice").horse == nil
+    assert {:ok, _} = NpcQuest.sell("Alice", "lettuce")
+    assert FarmStore.view("Alice").horse == nil
+  end
+
   test "handing in nine crops is rejected and changes nothing" do
     register("Alice")
     NpcQuest.intro_seen("Alice")

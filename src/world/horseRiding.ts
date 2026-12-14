@@ -22,6 +22,8 @@ export class HorseRiding {
 	private horses: Horse[] = [];
 	private ridden: Horse | null = null;
 	private activePrompt: string | null = null;
+	/** Signature of the herd on screen, so a grant can swap it in place. */
+	private herdKey = "";
 
 	constructor(
 		private readonly onPromptChange: (prompt: string | null) => void,
@@ -34,6 +36,25 @@ export class HorseRiding {
 		spawns?: readonly HorseSpawn[],
 	): void {
 		this.horses = spawnHorses(scene, obstacles, spawns);
+		this.herdKey = herdKey(spawns);
+	}
+
+	/**
+	 * Replaces the herd when the farm's own horse changes under the player — the
+	 * tomato hand-in hands one over mid-scene, and the starter herd has to make
+	 * way for it without a reload. A mounted player keeps their horse: the swap
+	 * waits for the next dismount.
+	 */
+	sync(
+		scene: ex.Scene,
+		obstacles: WalkObstacle[],
+		spawns: readonly HorseSpawn[],
+	): void {
+		const key = herdKey(spawns);
+		if (key === this.herdKey || this.ridden) return;
+		for (const horse of this.horses) horse.kill();
+		this.horses = [];
+		this.spawn(scene, obstacles, spawns);
 	}
 
 	/**
@@ -142,4 +163,9 @@ export class HorseRiding {
 		this.activePrompt = prompt;
 		this.onPromptChange(prompt);
 	}
+}
+
+/** Identifies a herd layout so `sync` only rebuilds it on a real change. */
+function herdKey(spawns?: readonly HorseSpawn[]): string {
+	return (spawns ?? []).map((s) => `${s.color}:${s.x}:${s.y}:${s.roam}`).join("|");
 }

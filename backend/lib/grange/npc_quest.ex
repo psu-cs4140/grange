@@ -13,6 +13,9 @@ defmodule Grange.NpcQuest do
 
   @goal 10
   @stages ~w(intro tomatoes supplies complete casino_directed poker_won unlocked)
+  # Walt's tomato hand-in is where the valley hands over its first horse, so a
+  # player can ride to the market before the train is ever unlocked.
+  @first_horse "blackhorse"
   @sellable ~w(tomato lettuce wheat)
   @counter_crops %{
     "tomato" => :tomatoes_sold,
@@ -117,12 +120,26 @@ defmodule Grange.NpcQuest do
         user |> Ecto.Changeset.change(balance: balance) |> Repo.update!()
         row = update_row(row, %{counter(item) => @goal})
         row = update_row(row, %{stage: stage_for(row)})
+        grant_first_horse(owner, item)
         %{npc: view(row), balance: balance}
 
       {:error, _reason} ->
         Repo.rollback("you need ten #{item}")
     end
   end
+
+  # The quest pays out one horse, once: a farm that already owns one keeps it,
+  # and the later lettuce/wheat hand-ins must not hand out another.
+  defp grant_first_horse(owner, "tomato") do
+    farm = Repo.get!(FarmRecord, owner)
+
+    if is_nil(farm.horse) do
+      farm |> Ecto.Changeset.change(horse: @first_horse) |> Repo.update!()
+      FarmBroadcast.change(owner)
+    end
+  end
+
+  defp grant_first_horse(_owner, _item), do: :ok
 
   defp wanted("tomatoes"), do: ~w(tomato)
   defp wanted("supplies"), do: ~w(lettuce wheat)

@@ -215,8 +215,15 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 		this.emotes.attach();
 	}
 
+	/** Swaps the herd in place when the farm gains or loses its own horse. */
+	private syncHerd(): void {
+		const spawns = farmHorseSpawns(useGameStore.getState().activeFarm?.horse);
+		this.riding.sync(this, farmWalkObstacles, spawns);
+	}
+
 	override onPreUpdate(engine: ex.Engine, _delta: number): void {
 		const step = this.frameClock.step();
+		this.syncHerd();
 		if (this.emotes.handle(this.inputManager)) return;
 		const blocked = isInventoryBlockingInput() || isChatComposing();
 		clearStalePlacements(

@@ -98,6 +98,8 @@ test("farmhand walks the player through tomatoes, supplies, and farewell", async
 	await expect(page.getByTestId("npc-dialogue")).toContainText(
 		"Thank you kindly",
 	);
+	// The tomato hand-in is also where the farm's first horse arrives.
+	await expect(page.locator("main")).toHaveAttribute("data-horse", "blackhorse");
 	await expect(balance).toContainText("250 GC");
 	await expect(page.getByTestId("npc-buy-lettuce")).toHaveCount(0);
 

@@ -122,6 +122,7 @@ describe("npcSellLabel", () => {
 describe("npcSaleMessage", () => {
 	it("chains the requests and ends with the market goodbye", () => {
 		expect(npcSaleMessage("tomato")).toContain("lettuce");
+		expect(npcSaleMessage("tomato")).toContain("horse");
 		expect(npcSaleMessage("lettuce")).toContain("wheat");
 		expect(npcSaleMessage("wheat")).toContain("market");
 	});
