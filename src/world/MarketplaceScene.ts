@@ -230,7 +230,8 @@ export class MarketplaceScene extends WalkingScene {
 			this.updateHub(step);
 			return;
 		}
-		this.player.graphics.visible = true;
+		// A rider is drawn by the carried horse's saddle, not by the walker.
+		this.player.graphics.visible = !(this.carriedHorse?.isMounted ?? false);
 		const hasTrain = useGameStore.getState().activeFarm?.has_train ?? true;
 		const stage = useNpcStore.getState().status?.stage;
 		this.walt?.update(hasTrain, stage);
