@@ -9,13 +9,18 @@ defmodule Grange.Hardware do
   renders them.
   """
 
-  alias Grange.{FarmRecord, Inventory, Repo, User}
+  alias Grange.{FarmRecord, Inventory, PlayerItems, Repo, User}
 
   @material_items ~w(wood-plank stone nails)
+  @player_items ~w(empty-bucket animal-feed)
   @prices %{
     "sprinkler" => 75,
     "fence" => 5,
     "gate" => 25,
+    "feeding-trough" => 35,
+    "water-trough" => 35,
+    "empty-bucket" => 15,
+    "animal-feed" => 10,
     "wood-plank" => 20,
     "stone" => 15,
     "nails" => 5
@@ -33,18 +38,21 @@ defmodule Grange.Hardware do
   @spec buy(User.t(), String.t(), integer()) :: {:ok, map()} | {:error, String.t()}
   def buy(%User{} = user, item, quantity) when is_integer(quantity) and quantity > 0 do
     case price(item) do
-      nil ->
-        {:error, "unknown item"}
-
-      unit when item in @material_items ->
-        purchase_material(user.id, user.username, item, quantity, unit * quantity)
-
-      unit ->
-        purchase(user.id, user.username, item, quantity, unit * quantity)
+      nil -> {:error, "unknown item"}
+      unit -> buy_item(user, item, quantity, unit * quantity)
     end
   end
 
   def buy(_user, _item, _quantity), do: {:error, "invalid purchase"}
+
+  defp buy_item(user, item, quantity, cost) when item in @material_items,
+    do: purchase_material(user.id, user.username, item, quantity, cost)
+
+  defp buy_item(user, item, quantity, cost) when item in @player_items,
+    do: purchase_player_item(user.id, user.username, item, quantity, cost)
+
+  defp buy_item(user, item, quantity, cost),
+    do: purchase(user.id, user.username, item, quantity, cost)
 
   defp purchase(user_id, owner, item, quantity, cost) do
     case Repo.transaction(fn -> apply_supply(user_id, owner, item, quantity, cost) end) do
@@ -60,6 +68,28 @@ defmodule Grange.Hardware do
       {:error, :insufficient_funds} -> {:error, "insufficient funds"}
       {:error, _reason} -> {:error, "purchase failed"}
     end
+  end
+
+  defp purchase_player_item(user_id, owner, item, quantity, cost) do
+    case Repo.transaction(fn -> apply_player_item(user_id, owner, item, quantity, cost) end) do
+      {:ok, result} -> {:ok, result}
+      {:error, :insufficient_funds} -> {:error, "insufficient funds"}
+      {:error, _reason} -> {:error, "purchase failed"}
+    end
+  end
+
+  defp apply_player_item(user_id, owner, item, quantity, cost) do
+    user = Repo.get!(User, user_id)
+
+    if user.balance < cost do
+      Repo.rollback(:insufficient_funds)
+    end
+
+    balance = user.balance - cost
+    user |> Ecto.Changeset.change(balance: balance) |> Repo.update!()
+    PlayerItems.add(owner, item, quantity)
+
+    %{balance: balance, item: item, count: Map.get(PlayerItems.map(owner), item, 0)}
   end
 
   defp apply_material(user_id, owner, item, quantity, cost) do
@@ -96,8 +126,12 @@ defmodule Grange.Hardware do
   defp supply(farm, "sprinkler"), do: farm.sprinkler_count
   defp supply(farm, "fence"), do: farm.fence_count
   defp supply(farm, "gate"), do: farm.gate_count
+  defp supply(farm, "feeding-trough"), do: farm.feeding_trough_count
+  defp supply(farm, "water-trough"), do: farm.water_trough_count
 
   defp supply_field("sprinkler"), do: :sprinkler_count
   defp supply_field("fence"), do: :fence_count
   defp supply_field("gate"), do: :gate_count
+  defp supply_field("feeding-trough"), do: :feeding_trough_count
+  defp supply_field("water-trough"), do: :water_trough_count
 end

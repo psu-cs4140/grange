@@ -13,11 +13,13 @@ import {
 	resources,
 	smokeImages,
 	terrainImage,
+	trainCartImage,
 	trainFrameImages,
 	trainImage,
 	trainTracksImage,
 } from "./resources";
 import { sprinklerResources } from "./sprinklerResources";
+import { troughResources } from "./troughData";
 import type { WorldSceneName } from "./WalkingScene";
 import { waltImages } from "./waltSprites";
 
@@ -36,6 +38,7 @@ function unique(groups: ex.ImageSource[][]): ex.ImageSource[] {
 const farmAssets = unique([
 	resources,
 	sprinklerResources,
+	troughResources,
 	animalAnimationResources,
 	waltImages,
 ]);
@@ -50,11 +53,13 @@ const marketplaceAssets = unique([
 	[
 		terrainImage,
 		trainImage,
+		trainCartImage,
 		trainTracksImage,
 		...trainFrameImages,
 		...smokeImages,
 	],
 	marketplaceResources,
+	waltImages,
 ]);
 
 const sceneAssets: Record<WorldSceneName, ex.ImageSource[]> = {

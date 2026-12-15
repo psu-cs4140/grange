@@ -1,7 +1,9 @@
 import * as ex from "excalibur";
+import { createFarmSignGraphic } from "./farmSignGraphic";
 
 export const FARM_SIGN_POS = { x: 1040, y: 550 } as const;
 export const FARM_SIGN_REACH = 80;
+const STORYLINE_SIGN_TEXT = "Press E to visit marketplace";
 
 export function isNearFarmSign(x: number, y: number): boolean {
 	return (
@@ -18,16 +20,18 @@ export function shouldShowFarmSign(hasTrain: boolean, stage?: string): boolean {
 
 export class StorylineSign {
 	readonly actor: ex.Actor;
+	private readonly graphic: ex.Canvas;
 
 	constructor(scene: ex.Scene) {
+		this.graphic = createFarmSignGraphic(STORYLINE_SIGN_TEXT);
 		this.actor = new ex.Actor({
 			pos: ex.vec(FARM_SIGN_POS.x, FARM_SIGN_POS.y),
-			width: 36,
-			height: 36,
+			width: this.graphic.width,
+			height: this.graphic.height,
 			anchor: ex.vec(0.5, 1),
 			z: 100 + Math.floor(FARM_SIGN_POS.y),
-			color: ex.Color.fromHex("#8b5a2b"),
 		});
+		this.actor.graphics.use(this.graphic);
 		this.actor.graphics.visible = false;
 		scene.add(this.actor);
 	}
@@ -43,8 +47,8 @@ export class StorylineSign {
 
 	handleClick(worldPos: ex.Vector): boolean {
 		if (!this.actor.graphics.visible) return false;
-		const halfW = 24;
-		const height = 40;
+		const halfW = Math.max(24, this.graphic.width / 2);
+		const height = Math.max(40, this.graphic.height);
 		const x = this.actor.pos.x;
 		const y = this.actor.pos.y;
 		return (

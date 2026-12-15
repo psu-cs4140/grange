@@ -1,73 +1,79 @@
 import * as ex from "excalibur";
 import type { TrainCart } from "../../shared/types";
+import { depthForY } from "./depth";
+import { trainCartImage, trainImage } from "./resources";
 import type { TrainRest } from "./train";
+import { cartWidth, extraCartOffsets } from "./trainCartLayout";
 
-/** Pixel-art colours for the programmatically drawn cargo carts. */
-const BODY = ex.Color.fromHex("#8a5a2b");
-const INK = ex.Color.fromHex("#241208");
-const WHEEL = ex.Color.fromHex("#2b1608");
-const TIER_COLORS: Record<number, ex.Color> = {
-	1: ex.Color.fromHex("#c9884a"),
-	2: ex.Color.fromHex("#d9a24e"),
-	3: ex.Color.fromHex("#ecc35a"),
-};
-
-/** Gap between the engine and each cart, and between carts. */
-const CART_GAP = 10;
-const WHEEL_RADIUS = 9;
-
-/** A cart grows with its cargo capacity so an upgrade is visible. */
-function cartSize(capacity: number): { width: number; height: number } {
-	const slots = Math.max(2, Math.min(4, capacity));
-	return { width: 60 + slots * 12, height: 26 + slots * 8 };
-}
-
-/** One cart's on-screen width for the given specs. */
-export function cartWidth(capacity: number): number {
-	return cartSize(capacity).width;
-}
+export { cartWidth, extraCartOffsets };
 
 /**
- * The coupled cargo cars drawn behind the engine.
+ * The extra coupled cargo cars drawn behind `starter-train.webp`.
  *
- * The train art ships only an engine, so carts are drawn from simple shapes.
- * The group slides in lockstep with the engine (the controller sets its x each
- * frame) and rebuilds itself when the cart list changes after an upgrade.
+ * The starter train art already includes the first cart on its rear, so only
+ * additional carts (`carts.slice(1)`) are spawned here. Each cart uses the
+ * matching `train-cart.webp` sprite at the train's exact pixel scale and
+ * slides in lockstep with the engine.
  */
 export class TrainCarts {
 	private actors: ex.Actor[] = [];
 	private offsets: number[] = [];
 	private signature: string | null = null;
+	private visible = true;
 
 	constructor(private readonly scene: ex.Scene) {}
 
-	/** Rebuilds the carts when `carts` changes; a no-op otherwise. */
-	set(carts: readonly TrainCart[], rest: TrainRest): void {
+	/** Rebuilds the extra carts when `carts` changes; a no-op otherwise. */
+	set(
+		carts: readonly TrainCart[],
+		rest: TrainRest,
+		engineX = rest.x,
+		flipHorizontal = false,
+	): void {
+		const extra = carts.slice(1);
 		const signature = JSON.stringify(
-			carts.map((cart) => [cart.index, cart.tier, cart.capacity]),
+			extra.map((cart) => [cart.index, cart.tier, cart.capacity]),
 		);
 		if (signature === this.signature) return;
 		this.signature = signature;
 		this.destroy();
-		const offsets: number[] = [];
-		let leftEdge = -rest.width / 2;
-		for (const cart of carts) {
-			const { width } = cartSize(cart.capacity);
-			const center = leftEdge - CART_GAP - width / 2;
-			offsets.push(center);
-			leftEdge = center - width / 2;
-			const actor = this.build(cart, rest);
+		const width = cartWidth(
+			rest.width,
+			trainCartImage.width,
+			trainImage.width,
+		);
+		const offsets = extraCartOffsets(
+			extra.length,
+			rest.width,
+			width,
+			flipHorizontal,
+		);
+		const scale = trainImage.width > 0 ? rest.width / trainImage.width : 1;
+		for (let i = 0; i < extra.length; i += 1) {
+			const actor = this.build(
+				engineX + offsets[i],
+				rest.y,
+				scale,
+				flipHorizontal,
+			);
 			this.scene.add(actor);
 			this.actors.push(actor);
 		}
 		this.offsets = offsets;
 	}
 
-	/** Slides every cart so it trails the engine at `engineX`. */
+	/** Slides every extra cart so it trails the engine at `engineX`. */
 	setX(engineX: number, rest: TrainRest): void {
 		this.actors.forEach((actor, i) => {
 			actor.pos = ex.vec(engineX + (this.offsets[i] ?? 0), rest.y);
 		});
+	}
+
+	setVisible(visible: boolean): void {
+		this.visible = visible;
+		for (const actor of this.actors) {
+			actor.graphics.visible = visible;
+		}
 	}
 
 	/** Removes every cart actor, e.g. when the scene tears down. */
@@ -78,55 +84,22 @@ export class TrainCarts {
 		this.signature = null;
 	}
 
-	private build(cart: TrainCart, rest: TrainRest): ex.Actor {
-		const { width, height } = cartSize(cart.capacity);
-		const body = new ex.Rectangle({
-			width,
-			height,
-			color: BODY,
-			strokeColor: INK,
-			lineWidth: 2,
-		});
-		const stripe = new ex.Rectangle({
-			width: Math.max(8, width - 8),
-			height: 5,
-			color: TIER_COLORS[cart.tier] ?? TIER_COLORS[1],
-		});
-		const wheelL = new ex.Circle({
-			radius: WHEEL_RADIUS,
-			color: WHEEL,
-			strokeColor: INK,
-			lineWidth: 2,
-		});
-		const wheelR = new ex.Circle({
-			radius: WHEEL_RADIUS,
-			color: WHEEL,
-			strokeColor: INK,
-			lineWidth: 2,
-		});
-		const group = new ex.GraphicsGroup({
-			useAnchor: false,
-			members: [
-				{
-					graphic: body,
-					offset: ex.vec(-width / 2, -(height + 2 * WHEEL_RADIUS)),
-				},
-				{
-					graphic: stripe,
-					offset: ex.vec(-(width - 8) / 2, -(height + 2 * WHEEL_RADIUS) + 5),
-				},
-				{ graphic: wheelL, offset: ex.vec(-width / 2 + 3, -2 * WHEEL_RADIUS) },
-				{
-					graphic: wheelR,
-					offset: ex.vec(width / 2 - 3 - 2 * WHEEL_RADIUS, -2 * WHEEL_RADIUS),
-				},
-			],
-		});
+	private build(
+		x: number,
+		y: number,
+		scale: number,
+		flipHorizontal: boolean,
+	): ex.Actor {
+		const sprite = trainCartImage.toSprite();
+		sprite.scale = ex.vec(scale, scale);
+		sprite.flipHorizontal = flipHorizontal;
 		const actor = new ex.Actor({
-			pos: ex.vec(rest.x, rest.y),
-			z: 99 + Math.floor(rest.y),
+			pos: ex.vec(x, y),
+			anchor: ex.vec(0.5, 1),
+			z: depthForY(y) - 1,
 		});
-		actor.graphics.use(group);
+		actor.graphics.use(sprite);
+		actor.graphics.visible = this.visible;
 		return actor;
 	}
 }

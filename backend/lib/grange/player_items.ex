@@ -57,6 +57,21 @@ defmodule Grange.PlayerItems do
 
   def remove(_owner, _item, _count), do: {:error, "invalid count"}
 
+  @doc "Converts 1 empty-bucket into 1 water-bucket in `owner`'s durable items."
+  @spec fill_bucket(String.t()) :: :ok | {:error, String.t()}
+  def fill_bucket(owner) do
+    Repo.transaction(fn ->
+      case remove(owner, "empty-bucket", 1) do
+        :ok -> add(owner, "water-bucket", 1)
+        {:error, reason} -> Repo.rollback(reason)
+      end
+    end)
+    |> case do
+      {:ok, _} -> :ok
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
   @doc "The owner's items as an `%{item => count}` map."
   @spec map(String.t()) :: map()
   def map(owner) do

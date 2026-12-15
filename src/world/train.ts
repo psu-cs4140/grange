@@ -230,6 +230,7 @@ export class TrainController {
 
 	setVisible(visible: boolean): void {
 		this.actor.graphics.visible = visible;
+		this.carts.setVisible(visible);
 		if (!visible) this.smokeActor.graphics.visible = false;
 	}
 
@@ -351,7 +352,7 @@ export class TrainController {
 		const carts = this.options.getCarts?.() ?? [];
 		if (carts === this.lastCarts) return;
 		this.lastCarts = carts;
-		this.carts.set(carts, this.rest);
+		this.carts.set(carts, this.rest, this.actor.pos.x, this.flipHorizontal);
 	}
 
 	private finishTrip(): void {

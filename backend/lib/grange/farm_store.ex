@@ -37,6 +37,8 @@ defmodule Grange.FarmStore do
     FarmSprinkler,
     FarmSprinklers,
     FarmTick,
+    FarmTrough,
+    FarmTroughs,
     FarmView,
     FieldWater,
     HarvestLuck,
@@ -192,6 +194,7 @@ defmodule Grange.FarmStore do
       FarmFence,
       FarmGate,
       FarmSprinkler,
+      FarmTrough,
       FarmProp,
       Grange.NpcQuestRecord,
       FarmAnimal,
@@ -261,6 +264,12 @@ defmodule Grange.FarmStore do
   defp mutate(owner, _actor, kind, x, y, _opts)
        when kind in [:place_sprinkler, :remove_sprinkler],
        do: FarmSprinklers.action(owner, kind, x, y)
+
+  defp mutate(owner, _actor, :place_trough, x, y, opts),
+    do: FarmTroughs.place(owner, opts[:trough_kind], x, y)
+
+  defp mutate(owner, _actor, :remove_trough, x, y, _opts),
+    do: FarmTroughs.remove(owner, x, y)
 
   defp mutate(owner, actor, kind, x, y, opts) do
     case tile_at(owner, x, y) do

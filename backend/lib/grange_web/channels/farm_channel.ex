@@ -22,23 +22,16 @@ defmodule GrangeWeb.FarmChannel do
 
   alias Grange.{
     Accounts,
-    Chat,
     FarmAnimals,
+    FarmCycle,
     FarmPresence,
     FarmProps,
     FarmStore,
-    FarmTrain,
     NpcQuest,
-    SleepVotes,
-    WorldPosition
+    SleepVotes
   }
 
-  alias GrangeWeb.{FarmChannelActions, FarmChannelStoryline, Presence}
-
-  # A client sends at ~10 Hz; this only guards against abusive or buggy loops.
-  @min_move_interval_ms 50
-  @min_emote_interval_ms 500
-  @emotes ~w(wave cheer dance sit sleep shrug)
+  alias GrangeWeb.{FarmChannelActions, FarmChannelPresence, FarmChannelStoryline, Presence}
 
   @impl true
   def join("farm:" <> owner, _payload, socket) do
@@ -63,7 +56,7 @@ defmodule GrangeWeb.FarmChannel do
     with true <- FarmStore.has_farm?(owner) || {:error, "Farm not found"},
          :ok <- FarmChannelStoryline.check_visitor(owner, username, admin?) do
       FarmPresence.join(owner, username)
-      track(username, owner, nil, nil)
+      FarmChannelPresence.track(username, owner, nil, nil)
       send(self(), :after_join)
 
       socket =
@@ -153,6 +146,24 @@ defmodule GrangeWeb.FarmChannel do
   def handle_in("usePotion", _payload, socket),
     do: {:reply, {:error, %{error: "invalid potion"}}, socket}
 
+  @impl true
+  def handle_in("fillBucket", _payload, socket) do
+    authorize_owner(socket, fn owner -> FarmChannelActions.fill_bucket(socket, owner) end)
+  end
+
+  @impl true
+  def handle_in("troughAction", %{"action" => action}, socket) when is_map(action) do
+    authorize_owner(socket, fn owner -> FarmChannelActions.trough_act(socket, owner, action) end)
+  end
+
+  def handle_in("troughAction", _payload, socket),
+    do: {:reply, {:error, %{error: "invalid trough action"}}, socket}
+
+  @impl true
+  def handle_in("dismissRunawayNotice", _payload, socket) do
+    authorize_owner(socket, fn owner -> FarmChannelActions.dismiss_runaway(socket, owner) end)
+  end
+
   # The farmhand's quest is owner-only: he stands on the owner's farm and
   # trades from the owner's barn and wallet.
   @impl true
@@ -214,7 +225,7 @@ defmodule GrangeWeb.FarmChannel do
 
   @impl true
   def handle_in("trainAction", %{"action" => action}, socket) do
-    authorize_owner(socket, fn owner -> train_act(socket, owner, action) end)
+    authorize_owner(socket, fn owner -> FarmChannelActions.train_act(socket, owner, action) end)
   end
 
   @impl true
@@ -228,90 +239,31 @@ defmodule GrangeWeb.FarmChannel do
     do: {:reply, {:error, %{error: "invalid settings"}}, socket}
 
   @impl true
-  def handle_in("move", %{"x" => x, "y" => y}, socket) do
-    user = socket.assigns[:user]
-    owner = socket.assigns[:owner]
-    now = System.monotonic_time(:millisecond)
-
-    with %{username: username} <- user,
-         true <- is_binary(owner),
-         true <- throttle_open?(socket.assigns[:last_move_at], now),
-         {:ok, {px, py}} <- WorldPosition.clamp_farm(x, y) do
-      track(username, owner, px, py)
-      {:reply, :ok, assign(socket, :last_move_at, now)}
-    else
-      _ -> {:reply, {:error, %{error: "move ignored"}}, socket}
-    end
-  end
-
-  def handle_in("move", _payload, socket),
-    do: {:reply, {:error, %{error: "move ignored"}}, socket}
+  def handle_in("move", payload, socket),
+    do: FarmChannelPresence.move(payload, socket)
 
   # Room chat: only this farm's current occupants can hear it. The author comes
   # from the session, and a visitor who travelled into town has presence paused
   # (see `handle_out/3`), so they stop hearing the farm behind them.
   @impl true
-  def handle_in("chat", %{"text" => text}, socket), do: handle_chat(text, socket)
-
-  def handle_in("chat", _payload, socket),
-    do: {:reply, {:error, %{error: "invalid message"}}, socket}
+  def handle_in("chat", payload, socket),
+    do: FarmChannelPresence.chat(payload, socket)
 
   # Emotes are cosmetic, like gate toggling: anyone in the room may play one,
   # including visitors when the owner has editing turned off.
   @impl true
-  def handle_in("emote", %{"emote" => emote}, socket) do
-    user = socket.assigns[:user]
-    owner = socket.assigns[:owner]
-    now = System.monotonic_time(:millisecond)
-
-    cond do
-      not (is_binary(emote) and emote in @emotes) ->
-        {:reply, {:error, %{error: "unknown emote"}}, socket}
-
-      is_nil(user) or not is_binary(owner) ->
-        {:reply, {:error, %{error: "not logged in"}}, socket}
-
-      not emote_throttle_open?(socket.assigns[:last_emote_at], now) ->
-        {:reply, {:error, %{error: "emote ignored"}}, socket}
-
-      true ->
-        broadcast(socket, "emote", %{
-          name: user.username,
-          emote: emote,
-          at: System.system_time(:millisecond)
-        })
-
-        {:reply, :ok, assign(socket, :last_emote_at, now)}
-    end
-  end
-
-  def handle_in("emote", _payload, socket) do
-    {:reply, {:error, %{error: "unknown emote"}}, socket}
-  end
+  def handle_in("emote", payload, socket),
+    do: FarmChannelPresence.emote(payload, socket)
 
   # Farm presence is paused while the player travels into a hub; the channel
   # stays joined so owner-only actions such as selling produce still work.
   @impl true
-  def handle_in("pausePresence", _payload, socket) do
-    with %{username: username} <- socket.assigns[:user],
-         owner when is_binary(owner) <- socket.assigns[:owner] do
-      Presence.untrack(self(), "farm:" <> owner, username)
-      {:reply, :ok, assign(socket, :chat_active, false)}
-    else
-      _ -> {:reply, {:error, %{error: "not logged in"}}, socket}
-    end
-  end
+  def handle_in("pausePresence", _payload, socket),
+    do: FarmChannelPresence.pause(socket)
 
   @impl true
-  def handle_in("resumePresence", _payload, socket) do
-    with %{username: username} <- socket.assigns[:user],
-         owner when is_binary(owner) <- socket.assigns[:owner] do
-      track(username, owner, nil, nil)
-      {:reply, :ok, assign(socket, :chat_active, true)}
-    else
-      _ -> {:reply, {:error, %{error: "not logged in"}}, socket}
-    end
-  end
+  def handle_in("resumePresence", _payload, socket),
+    do: FarmChannelPresence.resume(socket)
 
   @impl true
   def handle_in("sleep", _payload, socket) do
@@ -339,6 +291,18 @@ defmodule GrangeWeb.FarmChannel do
   def handle_in("sleepVote", _payload, socket),
     do: {:reply, {:error, %{error: "invalid vote"}}, socket}
 
+  @impl true
+  def handle_in("advanceCycle", _payload, socket) do
+    with_user(socket, fn owner, username ->
+      if owner == username do
+        FarmCycle.advance(owner)
+        {:reply, :ok, socket}
+      else
+        {:reply, {:error, %{error: "only the farm owner can advance a cycle"}}, socket}
+      end
+    end)
+  end
+
   # Farm chat is room-scoped, not subscription-scoped: a player whose presence
   # is paused (standing in town) keeps the channel for owner-only actions but
   # must not hear the farm behind them.
@@ -348,49 +312,6 @@ defmodule GrangeWeb.FarmChannel do
     {:noreply, socket}
   end
 
-  defp handle_chat(text, socket) do
-    user = socket.assigns[:user]
-    owner = socket.assigns[:owner]
-    now = System.monotonic_time(:millisecond)
-
-    with %{username: username} <- user,
-         true <- is_binary(owner),
-         {:ok, line} <- Chat.normalize(text),
-         {:ok, sent_at} <- Chat.throttle(socket.assigns[:chat_sent_at] || [], now) do
-      broadcast!(socket, "chat", Chat.line_payload(username, line))
-      {:reply, :ok, assign(socket, :chat_sent_at, sent_at)}
-    else
-      {:error, :slow_down} -> {:reply, {:error, %{error: "slow down"}}, socket}
-      {:error, reason} when is_binary(reason) -> {:reply, {:error, %{error: reason}}, socket}
-      _ -> {:reply, {:error, %{error: "not logged in"}}, socket}
-    end
-  end
-
   defp npc_status(owner, username) when owner == username, do: NpcQuest.status(owner)
   defp npc_status(_owner, _username), do: nil
-
-  defp train_act(socket, owner, action) do
-    with {:ok, :ok} <- FarmTrain.action(owner, action),
-         {:ok, _farm} <- FarmStore.refresh(owner) do
-      {:reply, :ok, socket}
-    else
-      {:error, reason} -> {:reply, {:error, %{error: reason}}, socket}
-    end
-  end
-
-  defp track(username, owner, x, y) do
-    topic = "farm:" <> owner
-    meta = %{name: username, x: x, y: y, at: System.system_time(:millisecond)}
-
-    case Presence.update(self(), topic, username, meta) do
-      {:ok, _ref} -> :ok
-      {:error, _reason} -> Presence.track(self(), topic, username, meta)
-    end
-  end
-
-  defp throttle_open?(nil, _now), do: true
-  defp throttle_open?(last, now), do: now - last >= @min_move_interval_ms
-
-  defp emote_throttle_open?(nil, _now), do: true
-  defp emote_throttle_open?(last, now), do: now - last >= @min_emote_interval_ms
 end

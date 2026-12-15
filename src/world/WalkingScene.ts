@@ -218,13 +218,13 @@ export abstract class WalkingScene extends ex.Scene<SceneActivationData> {
 
 	/** Syncs and eases remote avatars; subclasses may call it before returning. */
 	protected updateHub(delta: number): void {
-		const hasTrain = useGameStore.getState().activeFarm?.has_train !== false;
-		if (!hasTrain) return;
-		if (this.options.hubArea && !this.isHubJoined) {
-			joinHub(this.options.hubArea);
-			this.isHubJoined = true;
+		if (useGameStore.getState().activeFarm?.has_train !== false) {
+			if (this.options.hubArea && !this.isHubJoined) {
+				joinHub(this.options.hubArea);
+				this.isHubJoined = true;
+			}
+			this.hubPlayers?.sync(getHubPeers());
 		}
-		this.hubPlayers?.sync(getHubPeers());
 		this.hubPlayers?.update(delta);
 	}
 
@@ -287,6 +287,7 @@ export abstract class WalkingScene extends ex.Scene<SceneActivationData> {
 		if (mounted) this.carriedHorse?.follow(direction);
 		else updateFarmerGraphics(this.player, direction);
 		this.reportPosition();
+		// The helper owns the train gate: untrained farms stay off the hub map.
 		publishWalkPresence(this.options.hubArea, this.player.pos);
 
 		runWalkInteraction({

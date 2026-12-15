@@ -7,6 +7,7 @@ import { selectedFarmItem } from "./fenceActions";
 import type { InputManager } from "./InputManager";
 import { ownsFarmTile, TILE_SIZE } from "./mapData";
 import type { SprinklerPlacementPreview } from "./SprinklerPlacementPreview";
+import type { TroughPlacementPreview } from "./TroughPlacementPreview";
 
 interface PlacementPreview {
 	readonly active: boolean;
@@ -21,12 +22,14 @@ export function clearStalePlacements(
 	fencePlacement: FencePlacementPreview,
 	sprinklerPlacement: SprinklerPlacementPreview,
 	animalPlacement: AnimalPlacementPreview,
+	troughPlacement: TroughPlacementPreview,
 ): void {
 	const previews: Array<[PlacementPreview, string | null]> = [
 		[placement, placement.selectedAsset],
 		[fencePlacement, "fence"],
 		[sprinklerPlacement, "sprinkler"],
 		[animalPlacement, animalPlacement.selectedAnimal],
+		[troughPlacement, troughPlacement.selectedItem],
 	];
 	for (const [preview, item] of previews) {
 		if (preview.active && (blocked || selected !== item)) preview.clear();

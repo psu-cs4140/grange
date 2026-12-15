@@ -1,7 +1,12 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FarmFishing } from "./farmFishing";
+import { selectedFarmItem } from "./fenceActions";
 import type { InputManager } from "./InputManager";
 import { isNearWater } from "./mapData";
+
+vi.mock("./fenceActions", () => ({
+	selectedFarmItem: vi.fn(() => "bamboo"),
+}));
 
 /** Near enough to the water to fish; 0 is far up the field. */
 const SHORE = 700;
@@ -21,24 +26,50 @@ function fakeInput(pressed = false): InputManager {
 function setup(isOwner = true, pressed = false) {
 	const prompts: Array<string | null> = [];
 	const onOpen = vi.fn();
-	const fishing = new FarmFishing(isOwner, onOpen, (prompt) =>
-		prompts.push(prompt),
+	const onFillBucket = vi.fn();
+	const fishing = new FarmFishing(
+		isOwner,
+		onOpen,
+		(prompt) => prompts.push(prompt),
+		onFillBucket,
 	);
 	const input = fakeInput(pressed);
-	return { fishing, prompts, onOpen, input };
+	return { fishing, prompts, onOpen, onFillBucket, input };
 }
 
 describe("FarmFishing", () => {
+	beforeEach(() => {
+		vi.mocked(selectedFarmItem).mockReturnValue("bamboo");
+	});
+
 	it("confirms the shore threshold matches the water reach", () => {
 		expect(isNearWater(SHORE)).toBe(true);
 		expect(isNearWater(FIELD)).toBe(false);
 	});
 
-	it("publishes the fishing prompt only once at the water", () => {
+	it("shows nothing near the water when holding no rod or bucket", () => {
+		vi.mocked(selectedFarmItem).mockReturnValue("hoe");
+		const { fishing, prompts, onOpen, onFillBucket, input } = setup(true, true);
+		fishing.update(SHORE, input);
+		expect(prompts).toEqual([]);
+		expect(onOpen).not.toHaveBeenCalled();
+		expect(onFillBucket).not.toHaveBeenCalled();
+	});
+
+	it("publishes the fishing prompt only once at the water with a rod", () => {
 		const { fishing, prompts, input } = setup();
 		fishing.update(SHORE, input);
 		fishing.update(SHORE, fakeInput());
 		expect(prompts).toEqual(["Press E to fish"]);
+	});
+
+	it("shows fill bucket prompt and fills when holding an empty bucket", () => {
+		vi.mocked(selectedFarmItem).mockReturnValue("empty-bucket");
+		const { fishing, prompts, onOpen, onFillBucket, input } = setup(true, true);
+		fishing.update(SHORE, input);
+		expect(prompts).toEqual(["Press E to fill bucket"]);
+		expect(onFillBucket).toHaveBeenCalledTimes(1);
+		expect(onOpen).not.toHaveBeenCalled();
 	});
 
 	it("lets the train prompt win over fishing", () => {
@@ -57,7 +88,7 @@ describe("FarmFishing", () => {
 		expect(prompts[prompts.length - 1]).toBe(null);
 	});
 
-	it("opens fishing on a fresh F press at the water", () => {
+	it("opens fishing on a fresh E press at the water", () => {
 		const { fishing, onOpen, input } = setup(true, true);
 		fishing.update(SHORE, input);
 		expect(onOpen).toHaveBeenCalledTimes(1);

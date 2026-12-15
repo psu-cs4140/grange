@@ -66,10 +66,15 @@ export function emitVisitFarm(
 		return;
 	}
 
+	if (farmChannel && farmOwner !== owner) {
+		leaveFarmChannel(true);
+	}
+
 	farmPresencePaused = !presence;
 	const channel = socket.channel(`farm:${owner}`, {});
 
 	channel.on("farmUpdate", (payload: unknown) => {
+		if (farmChannel !== channel) return;
 		const { farm } = payload as { farm: ActiveFarm };
 		applyFarm(farm);
 	});
@@ -109,14 +114,12 @@ export function emitVisitFarm(
 				farm: ActiveFarm;
 				npc?: NpcQuestStatus | null;
 			};
-			const previous = farmChannel;
+			if (farmChannel && farmChannel !== channel) farmChannel.leave();
 			farmChannel = channel;
 			farmOwner = owner;
 			applyFarm(farm);
 			// Visitors get `npc: nil`, which hides the farmhand entirely.
 			useNpcStore.getState().setStatus(npc ?? null);
-			// Leaving the old channel drops this socket's subscription.
-			if (previous && previous !== channel) previous.leave();
 			if (farmPresencePaused) {
 				resetFarmPresence();
 				unbindFarmChat();

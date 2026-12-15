@@ -1,4 +1,4 @@
-import type * as ex from "excalibur";
+import * as ex from "excalibur";
 import type { CasinoAssetKey } from "./casinoData";
 import { image } from "./resources";
 
@@ -32,4 +32,16 @@ export const casinoImages: Record<CasinoAssetKey, ex.ImageSource> = {
 	sign: image("casino/decor/sign.webp"),
 };
 
-export const casinoResources = Object.values(casinoImages);
+export const casinoNpcImages = {
+	barnaby: new ex.ImageSource("/assets/casino/npcs/barnaby.webp", {
+		filtering: ex.ImageFiltering.Pixel,
+	}),
+	felix: new ex.ImageSource("/assets/casino/npcs/felix.webp", {
+		filtering: ex.ImageFiltering.Pixel,
+	}),
+};
+
+export const casinoResources = [
+	...Object.values(casinoImages),
+	...Object.values(casinoNpcImages),
+];

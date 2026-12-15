@@ -1,7 +1,13 @@
 import { expect, type Page, test } from "@playwright/test";
 import { npcAnchor } from "../src/world/farmNpcPosition";
 import { props } from "../src/world/mapData";
-import { BASE, movePlayerNear, registerFast, uniqueName } from "./helpers";
+import {
+	BASE,
+	movePlayerNear,
+	registerFast,
+	uniqueName,
+	waitForWorld,
+} from "./helpers";
 
 /**
  * Seeds the signed-in player's quest/barn through the dev-only route. The
@@ -146,6 +152,6 @@ test("farmhand walks the player through tomatoes, supplies, and farewell", async
 
 	// Reloading keeps him gone: the quest is persisted server-side.
 	await page.reload();
-	await expect(page.locator("main[data-world-ready='true']")).toBeVisible();
+	await waitForWorld(page);
 	await expect(stage(page)).toHaveAttribute("data-npc-stage", "complete");
 });

@@ -1,23 +1,52 @@
 import * as ex from "excalibur";
 import type { NpcStage } from "../../shared/types";
-import { CASINO_POKER_TABLE } from "./casinoData";
+import { casinoNpcImages } from "./casinoResources";
+import {
+	BARNABY_HEIGHT,
+	CASINO_BARNABY_POS,
+	CASINO_FELIX_POS,
+	FELIX_HEIGHT,
+	pokerNpcLabelZ,
+	shouldShowCasinoStoryNpcs,
+} from "./casinoStorylineLayout";
+import { depthForY } from "./depth";
 import { createNameLabel } from "./nameLabel";
 
-export const CASINO_BARNABY_POS = {
-	x: CASINO_POKER_TABLE.x,
-	y: CASINO_POKER_TABLE.y - 70,
-} as const;
-export const CASINO_FELIX_POS = {
-	x: CASINO_POKER_TABLE.x - 100,
-	y: CASINO_POKER_TABLE.y - 15,
-} as const;
+export {
+	CASINO_BARNABY_POS,
+	CASINO_FELIX_POS,
+	shouldShowCasinoStoryNpcs,
+};
 
-export function shouldShowCasinoStoryNpcs(
-	hasTrain: boolean,
-	stage?: NpcStage,
-): boolean {
-	if (hasTrain) return false;
-	return stage !== "poker_won" && stage !== "unlocked";
+function createSeatedNpc(
+	scene: ex.Scene,
+	name: string,
+	color: string,
+	pos: { x: number; y: number },
+	height: number,
+	source: ex.ImageSource,
+): { actor: ex.Actor; label: ex.Actor } {
+	const actor = new ex.Actor({
+		pos: ex.vec(pos.x, pos.y),
+		width: 44,
+		height,
+		anchor: ex.vec(0.5, 1),
+		z: depthForY(pos.y),
+	});
+	const sprite = source.toSprite();
+	const scale = source.height > 0 ? height / source.height : 1;
+	sprite.scale = ex.vec(scale, scale);
+	actor.graphics.use(sprite);
+	actor.graphics.visible = false;
+	scene.add(actor);
+
+	const label = createNameLabel(name, color);
+	label.pos = ex.vec(pos.x, pos.y - height - 6);
+	label.z = pokerNpcLabelZ(pos.y);
+	label.graphics.visible = false;
+	scene.add(label);
+
+	return { actor, label };
 }
 
 export class CasinoStorylineNpcs {
@@ -27,58 +56,27 @@ export class CasinoStorylineNpcs {
 	readonly felixLabel: ex.Actor;
 
 	constructor(scene: ex.Scene) {
-		this.barnaby = new ex.Actor({
-			pos: ex.vec(CASINO_BARNABY_POS.x, CASINO_BARNABY_POS.y),
-			width: 32,
-			height: 32,
-			anchor: ex.vec(0.5, 1),
-			z: 100 + Math.floor(CASINO_BARNABY_POS.y),
-		});
-		this.barnaby.graphics.use(
-			new ex.Rectangle({
-				width: 32,
-				height: 32,
-				color: ex.Color.fromHex("#3b82f6"),
-				strokeColor: ex.Color.fromHex("#1e3a8a"),
-				lineWidth: 3,
-			}),
+		const barnabyNpc = createSeatedNpc(
+			scene,
+			"Barnaby",
+			"#93c5fd",
+			CASINO_BARNABY_POS,
+			BARNABY_HEIGHT,
+			casinoNpcImages.barnaby,
 		);
-		this.barnaby.graphics.visible = false;
-		scene.add(this.barnaby);
+		this.barnaby = barnabyNpc.actor;
+		this.barnabyLabel = barnabyNpc.label;
 
-		this.barnabyLabel = createNameLabel("Barnaby", "#93c5fd");
-		this.barnabyLabel.pos = ex.vec(
-			CASINO_BARNABY_POS.x,
-			CASINO_BARNABY_POS.y - 36,
+		const felixNpc = createSeatedNpc(
+			scene,
+			"Felix",
+			"#a7f3d0",
+			CASINO_FELIX_POS,
+			FELIX_HEIGHT,
+			casinoNpcImages.felix,
 		);
-		this.barnabyLabel.z = this.barnaby.z + 10;
-		this.barnabyLabel.graphics.visible = false;
-		scene.add(this.barnabyLabel);
-
-		this.felix = new ex.Actor({
-			pos: ex.vec(CASINO_FELIX_POS.x, CASINO_FELIX_POS.y),
-			width: 32,
-			height: 32,
-			anchor: ex.vec(0.5, 1),
-			z: 100 + Math.floor(CASINO_FELIX_POS.y),
-		});
-		this.felix.graphics.use(
-			new ex.Rectangle({
-				width: 32,
-				height: 32,
-				color: ex.Color.fromHex("#10b981"),
-				strokeColor: ex.Color.fromHex("#065f46"),
-				lineWidth: 3,
-			}),
-		);
-		this.felix.graphics.visible = false;
-		scene.add(this.felix);
-
-		this.felixLabel = createNameLabel("Felix", "#a7f3d0");
-		this.felixLabel.pos = ex.vec(CASINO_FELIX_POS.x, CASINO_FELIX_POS.y - 36);
-		this.felixLabel.z = this.felix.z + 10;
-		this.felixLabel.graphics.visible = false;
-		scene.add(this.felixLabel);
+		this.felix = felixNpc.actor;
+		this.felixLabel = felixNpc.label;
 	}
 
 	update(hasTrain: boolean, stage?: NpcStage): void {

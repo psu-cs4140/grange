@@ -354,7 +354,7 @@ test("a visitor sees another farm read-only but can toggle its gates", async ({
 	await unlockTrain(page);
 	await page.goto(`/farms/${encodeURIComponent(owner)}`);
 
-	await expect(page.locator("canvas[aria-label^='Farm map']")).toBeVisible();
+	await waitForWorld(page);
 	await expect(page.getByTestId("notification-feed")).toContainText("Visiting");
 	await expect(page.getByTestId("travel-prompt")).toContainText("open gate");
 	await page.keyboard.press("e");

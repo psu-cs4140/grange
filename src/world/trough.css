@@ -1,0 +1,145 @@
+.trough-window {
+	max-width: 480px;
+}
+
+.trough-body {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	padding: 16px;
+}
+
+.trough-section {
+	background: rgba(255, 250, 238, 0.72);
+	border: 2px solid #8a623c;
+	border-radius: 10px;
+	padding: 12px;
+}
+
+.trough-section-title {
+	margin: 0 0 8px;
+	font-size: 0.9rem;
+	font-weight: 700;
+	color: #3f2814;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+}
+
+.trough-animals {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 8px;
+}
+
+.trough-animal-slot {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 4px;
+	min-height: 74px;
+	border: 2px dashed #b48a5a;
+	border-radius: 8px;
+	padding: 6px;
+	background: rgba(255, 255, 255, 0.55);
+	font-size: 0.8rem;
+	color: #5b3e22;
+}
+
+.trough-animal-slot-filled {
+	border-style: solid;
+	border-color: #6b4726;
+	background: #fff7e6;
+}
+
+.trough-animal-icon {
+	width: 36px;
+	height: 36px;
+	object-fit: contain;
+	image-rendering: pixelated;
+}
+
+.trough-stock-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+.trough-stock-info {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+
+.trough-item-icon {
+	width: 40px;
+	height: 40px;
+	object-fit: contain;
+	image-rendering: pixelated;
+}
+
+.trough-stock-count {
+	font-weight: 700;
+	color: #2f1b0a;
+}
+
+.trough-stock-sub {
+	font-size: 0.8rem;
+	color: #6a4a2b;
+}
+
+.trough-actions {
+	display: flex;
+	gap: 6px;
+}
+
+.trough-btn {
+	background: #5b8c3a;
+	color: #fff;
+	border: 2px solid #355420;
+	border-radius: 6px;
+	padding: 6px 12px;
+	font-weight: 700;
+	cursor: pointer;
+}
+
+.trough-btn:disabled {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+
+.trough-btn-secondary {
+	background: #8a623c;
+	border-color: #4f351d;
+}
+
+.trough-message {
+	margin: 0;
+	font-size: 0.85rem;
+	color: #7c2d12;
+	font-weight: 600;
+}
+
+.runaway-window {
+	max-width: 440px;
+}
+
+.runaway-body {
+	padding: 18px;
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	color: #3b2310;
+}
+
+.runaway-text {
+	margin: 0;
+	line-height: 1.45;
+}
+
+.runaway-summary {
+	margin: 0;
+	font-weight: 700;
+	color: #7c2d12;
+}

@@ -52,6 +52,7 @@ interface SceneCallbacks {
 	openSign: () => void;
 	openNpcTrade: () => void;
 	openBrewery: () => void;
+	openTrough?: (troughId: number) => void;
 	openFarmTravelMenu: () => void;
 	openMarketplaceTravelMenu: () => void;
 	rideToMarketplace?: () => void;
@@ -124,6 +125,10 @@ export function useWorldEngine(
 			() => optionsRef.current.openFarmTravelMenu(),
 			() => optionsRef.current.openSignTravel?.(),
 			() => optionsRef.current.rideToMarketplace?.(),
+			(troughId) => {
+				scene.setMenuPaused(true);
+				optionsRef.current.openTrough?.(troughId);
+			},
 		);
 		scene.onFarmUpdate = (snapshot) => {
 			if (cancelled) return;

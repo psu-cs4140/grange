@@ -16,11 +16,22 @@ export interface ItemReconcileActions {
  * never stripped, and a late join reply can't shrink a stack the player just
  * earned. Selling already removes the item locally and on the server.
  */
+const DURABLE_TROUGH_ITEMS: ItemId[] = [
+	"empty-bucket",
+	"water-bucket",
+	"animal-feed",
+];
+
 export function reconcileServerItems(
 	items: Record<string, number>,
 	actions: ItemReconcileActions,
 ): void {
-	for (const id of [...ROD_ORDER, ...FISH_ORDER, ...CATALYST_IDS]) {
+	for (const id of [
+		...ROD_ORDER,
+		...FISH_ORDER,
+		...CATALYST_IDS,
+		...DURABLE_TROUGH_ITEMS,
+	]) {
 		const desired = items[id] ?? 0;
 		const actual = actions.countItem(id);
 		if (desired > actual) actions.addItem(id, desired - actual);

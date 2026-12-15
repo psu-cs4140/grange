@@ -26,6 +26,8 @@ test("blackjack deals a hand", async ({ page }) => {
 	const blackjack = page.getByTestId("blackjack-overlay");
 	await expect(blackjack).toBeVisible();
 	await expect(page.getByTestId("blackjack-balance")).toContainText("100");
+	const playAgain = page.getByTestId("blackjack-play-again");
+	if (await playAgain.isVisible()) await playAgain.click();
 	await expect(page.getByTestId("blackjack-deal")).toBeVisible();
 	// Bet, deal, and confirm the player is dealt a hand.
 	await page.getByTestId("blackjack-chip-25").click();

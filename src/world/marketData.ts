@@ -46,6 +46,10 @@ export type MarketItemId =
 	| "frost_lettuce"
 	| "sunburst_tomato"
 	| "sprinkler"
+	| "feeding-trough"
+	| "water-trough"
+	| "empty-bucket"
+	| "animal-feed"
 	| "hoe"
 	| "watering-can"
 	| "scythe"
@@ -166,6 +170,10 @@ export const MARKET_ITEMS = {
 	frost_lettuce: produceItem("frost_lettuce", "frost_lettuce", "❄️"),
 	sunburst_tomato: produceItem("sunburst_tomato", "sunburst_tomato", "☀️"),
 	sprinkler: toolItem("sprinkler", "💧", 75, "Waters the four tiles around it."),
+	"feeding-trough": toolItem("feeding-trough", "🌾", 35, "Feeds up to 3 animals per day."),
+	"water-trough": toolItem("water-trough", "🪣", 35, "Waters up to 3 animals per day."),
+	"empty-bucket": toolItem("empty-bucket", "🪣", 15, "Fill at the river, then add to a water trough."),
+	"animal-feed": toolItem("animal-feed", "🌾", 10, "Add to a feeding trough for your animals."),
 	hoe: toolItem("hoe", "⛏️", 50, "Till soil for planting."),
 	"watering-can": toolItem("watering-can", "🚿", 60, "Water planted crops."),
 	scythe: toolItem("scythe", "🌾", 80, "Harvest sturdy crops."),
@@ -257,8 +265,8 @@ export const MARKET_CATEGORIES: Record<MarketCategoryId, MarketCategory> = {
 	supplies: {
 		id: "supplies",
 		label: "Automation",
-		description: "Buy equipment to automate your fields.",
-		items: ["sprinkler"],
+		description: "Buy equipment to automate your fields and care for animals.",
+		items: ["sprinkler", "feeding-trough", "water-trough", "empty-bucket", "animal-feed"],
 		slots: 8,
 	},
 	equipment: {
@@ -319,11 +327,4 @@ export const MARKETS: Record<Exclude<MarketId, "butcher">, MarketDefinition> = {
 	},
 };
 
-/** Clamps a sell quantity into the 1..max range (at least 1). */
-export function clampQuantity(value: number, max: number): number {
-	const upper = Math.max(1, Math.floor(max));
-	if (!Number.isFinite(value)) return 1;
-	return Math.min(Math.max(1, Math.floor(value)), upper);
-}
-
-export { MAX_SEED_STACK, maxSeedPurchase } from "./seedPurchase";
+export { clampQuantity, MAX_SEED_STACK, maxSeedPurchase } from "./marketMath";

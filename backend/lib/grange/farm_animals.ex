@@ -2,7 +2,7 @@ defmodule Grange.FarmAnimals do
   @moduledoc "Server-owned placement and pickup of livestock."
   import Ecto.Query
 
-  alias Grange.{FarmAnimal, FarmFences, FarmGates, FarmRecord, Land, Repo, Tile}
+  alias Grange.{FarmAnimal, FarmFences, FarmGates, FarmRecord, FarmTroughs, Land, Repo, Tile}
 
   alias Grange.LivestockProduction
 
@@ -162,6 +162,7 @@ defmodule Grange.FarmAnimals do
     )
     |> Repo.update!()
 
+    FarmTroughs.assign_animals(farm.owner)
     :ok
   end
 
@@ -183,6 +184,7 @@ defmodule Grange.FarmAnimals do
     )
     |> Repo.update!()
 
+    FarmTroughs.assign_animals(owner)
     :ok
   end
 

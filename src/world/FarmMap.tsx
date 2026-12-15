@@ -1,5 +1,5 @@
 import type * as ex from "excalibur";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { chatAvailable } from "../chat/chatAvailability";
 import { useChatRoom } from "../chat/useChatRoom";
@@ -12,12 +12,10 @@ import { useGameStore } from "../store";
 import "../inventory/inventory.css";
 import { useInventoryStore } from "../inventory/inventoryStore";
 import { useInventoryKeys } from "../inventory/useInventoryKeys";
-import { useInventoryPersistence } from "../inventory/useInventoryPersistence";
 import type { BankScene } from "./BankScene";
 import { BreweryPanel } from "./BreweryPanel";
 import type { CasinoScene } from "./CasinoScene";
 import { ComboCounter } from "./ComboCounter";
-import { subscribeEmotes } from "./emoteClient";
 import { EmoteWheel } from "./EmoteWheel";
 import type { FarmMapScene } from "./FarmMapScene";
 import { FarmStatusHud } from "./FarmStatusHud";
@@ -32,18 +30,14 @@ import type { MarketplaceScene } from "./MarketplaceScene";
 import { FarmMapOverlays } from "./FarmMapOverlays";
 import { useFarmMapOverlaysState } from "./useFarmMapOverlaysState";
 import { RealtorPanel } from "./RealtorPanel";
-import { useBarnReconcile } from "./useBarnReconcile";
 import { useBrewery } from "./useBrewery";
+import { useFarmMapSync } from "./useFarmMapSync";
 import { useFarmMarket } from "./useFarmMarket";
-import {
-	useFarmItemNotices,
-	useFarmObjectInventory,
-} from "./useFarmObjectInventory";
 import { useHouseMenu } from "./useHouseMenu";
-import { useLeadStore } from "./leadStore";
 import { useLivestockPurchase } from "./useLivestockPurchase";
 import { useNpcTrade } from "./useNpcTrade";
 import { useRealtor } from "./useRealtor";
+import { useTroughs } from "./useTroughs";
 import { useFarmVisit } from "./useFarmVisit";
 import { useWelcomeNotice } from "./useWelcomeNotice";
 import { useWorldEngine } from "./useWorldEngine";
@@ -93,41 +87,15 @@ export default function FarmMap() {
 		itemControls,
 	} = useFarmMarket(target, isOwner);
 
-	// Selecting a hotbar slot drives the farm hint (the hotbar is the single
-	// tool selector). The action itself reads the held item directly.
-	useEffect(() => {
-		sceneRef.current?.setHeldTool(heldTool);
-	}, [heldTool]);
-
-	// Tell the scene an active slot changed so the combo tracker can grant its
-	// one-time chaining grace on the next different action.
-	// biome-ignore lint/correctness/useExhaustiveDependencies: fires on slot change by design
-	useEffect(() => {
-		sceneRef.current?.noteHotbarSwap();
-	}, [selectedHotbar]);
-
-	useFarmItemNotices(heldItem);
-
-	useFarmObjectInventory(farm, isOwner);
-
-	// Load the tab's persisted herd (leads survive a scene hop or reload).
-	useEffect(() => {
-		useLeadStore.getState().syncFor(username);
-	}, [username]);
-
-	// Keep the local inventory's produce in sync with the authoritative barn.
-	useBarnReconcile(farm?.barn ?? null, isOwner);
-
-	// Persist the signed-in account's layout after any local inventory change.
-	// The visited farm may belong to someone else; the save is scoped by session.
-	useInventoryPersistence(inventoryHydrated, username);
-
 	const [travelPrompt, setTravelPrompt] = useState<string | null>(null);
 	const { hubPeers, farmPeers } = useFarmPeers();
 	const livestock = useLivestockPurchase(isOwner, username);
 	const { select: selectAnimal, setMessage: setLivestockMessage } = livestock;
 	const realtor = useRealtor(() => marketSceneRef.current?.setPaused(false));
 	const brewery = useBrewery(target, () =>
+		sceneRef.current?.setMenuPaused(false),
+	);
+	const troughs = useTroughs(target, () =>
 		sceneRef.current?.setMenuPaused(false),
 	);
 	const [fishingOpen, setFishingOpen] = useState(false);
@@ -149,14 +117,8 @@ export default function FarmMap() {
 		sell: sellToNpc,
 		buySeeds: buyNpcSeeds,
 	} = useNpcTrade(sceneRef, target, isOwner);
-	const npcStage = npcStatus?.stage ?? "none";
-	const telemetry = useWorldTelemetry({ hubPeers, farmPeers, npcStage, farm });
-	const {
-		openFarmTravelMenu,
-		openMarketplaceTravelMenu,
-		rideToMarketplace,
-		rideHome,
-	} = useWorldTravel({
+	const telemetry = useWorldTelemetry({ hubPeers, farmPeers, npcStage: npcStatus?.stage ?? "none", farm });
+	const { openFarmTravelMenu, openMarketplaceTravelMenu, rideToMarketplace, rideHome } = useWorldTravel({
 		target,
 		username,
 		sceneRef,
@@ -203,6 +165,7 @@ export default function FarmMap() {
 		openSign: sign.open,
 		openNpcTrade: openNpc,
 		openBrewery: brewery.openBrewery,
+		openTrough: troughs.openTrough,
 		openFarmTravelMenu,
 		openMarketplaceTravelMenu,
 		rideToMarketplace,
@@ -214,7 +177,17 @@ export default function FarmMap() {
 		onEngineChange: setGameEngine,
 	});
 
-	useEffect(() => subscribeEmotes(setEmotes), []);
+	useFarmMapSync({
+		sceneRef,
+		heldTool,
+		heldItem,
+		selectedHotbar,
+		farm,
+		isOwner,
+		inventoryHydrated,
+		username,
+		setEmotes,
+	});
 
 	useWelcomeNotice(target, isOwner, hud.message);
 
@@ -324,6 +297,13 @@ export default function FarmMap() {
 				scriptedPokerOpen={overlays.scriptedPokerOpen}
 				onCloseScriptedPoker={overlays.closeScriptedPoker}
 				onWinScriptedPoker={overlays.handleWinScriptedPoker}
+				trough={troughs.activeTrough}
+				troughBusy={troughs.busy}
+				troughMessage={troughs.message}
+				onAddTroughStock={troughs.addStock}
+				onCollectTroughBuckets={troughs.collectBuckets}
+				onCloseTrough={troughs.closeTrough}
+				onDismissRunaway={troughs.dismissRunaway}
 			/>
 			<EmoteWheel />
 		</main>
