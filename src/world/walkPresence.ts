@@ -17,3 +17,20 @@ export function publishWalkPresence(
 	const hasTrain = useGameStore.getState().activeFarm?.has_train !== false;
 	if (hasTrain) publishHubPosition(position.x, position.y);
 }
+
+/**
+ * Reports the player's position when it has moved far enough to matter.
+ *
+ * Throttled because the world re-renders `data-player-x/y` for tooling, and a
+ * per-frame React update would cost more than the feature is worth.
+ */
+export function reportWalkPosition(
+	position: ex.Vector,
+	last: ex.Vector | null,
+	report: ((at: { x: number; y: number }) => void) | undefined,
+): ex.Vector | null {
+	if (!report) return last;
+	if (last && last.distance(position) < 12) return last;
+	report({ x: position.x, y: position.y });
+	return position.clone();
+}

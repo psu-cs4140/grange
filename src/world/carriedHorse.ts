@@ -35,6 +35,17 @@ export class CarriedHorse {
 		return this.mounted;
 	}
 
+	/** Where the horse stands, mounted or not. */
+	get position(): ex.Vector | null {
+		return this.horse?.pos ?? null;
+	}
+
+	/** True when the farmer has stepped off but is within reach of the horse. */
+	canRemount(from: ex.Vector, reach = 70): boolean {
+		if (this.mounted || !this.horse) return false;
+		return this.horse.pos.distance(from) <= reach;
+	}
+
 	/** Colour of the horse under the player, for carrying it onward. */
 	get color(): HorseColor | null {
 		return this.colour;

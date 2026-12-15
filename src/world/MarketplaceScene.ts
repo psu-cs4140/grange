@@ -87,7 +87,7 @@ export class MarketplaceScene extends WalkingScene {
 					prompt: "Press E to ride home to your farm",
 					mountedOnly: true,
 					action: () => {
-						setCarriedHorse(this.carriedHorseColor());
+						setCarriedHorse(this.carriedHorse?.color ?? null);
 						onRideHome?.();
 					},
 				},

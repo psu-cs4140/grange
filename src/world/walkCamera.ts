@@ -2,6 +2,19 @@ import * as ex from "excalibur";
 import { MAP_HEIGHT } from "./mapData";
 import { cameraAxis } from "./viewport";
 
+/**
+ * Applies the scene's viewport defaults: the scene's own backdrop tone (the
+ * shared grass green otherwise) and 1:1 camera pacing.
+ */
+export function applyWalkViewport(
+	engine: ex.Engine,
+	camera: ex.Camera,
+	background: ex.Color | undefined,
+): void {
+	if (background) engine.backgroundColor = background;
+	camera.zoom = 1;
+}
+
 /** The world edges a walking scene clamps its camera to. */
 interface WalkBounds {
 	worldWidth?: number;

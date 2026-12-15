@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { register, uniqueName } from "./helpers";
+import { registerFast, uniqueName } from "./helpers";
 import { BASE, waitForWorld } from "./support/auth";
 import { expectArea, TRAVEL_TIMEOUT } from "./support/nav";
 
@@ -21,7 +21,7 @@ const KEY = {
 async function walkToward(
 	page: Page,
 	target: { x: number; y: number },
-	prompt: string,
+	prompt: string | null,
 	timeout = 40_000,
 	radius = 45,
 ): Promise<void> {
@@ -39,7 +39,7 @@ async function walkToward(
 							?.textContent ?? null,
 				};
 			});
-			if (state.prompt?.includes(prompt)) return;
+			if (prompt !== null && state.prompt?.includes(prompt)) return;
 			const dx = target.x - state.x;
 			const dy = target.y - state.y;
 			if (Math.hypot(dx, dy) <= radius) return;
@@ -120,7 +120,9 @@ async function ensureWorld(page: Page): Promise<void> {
 test("a rider takes the horse to the marketplace and back", async ({ page }) => {
 	test.setTimeout(240_000);
 
-	await register(page, uniqueName("Rider")).catch(() => {});
+	// The API signup is a fraction of the UI flow's cost, and `ensureWorld`
+	// retries the route it races against.
+	await registerFast(page, uniqueName("Rider")).catch(() => {});
 	await ensureWorld(page);
 	await page.request.post(`${BASE}/api/dev/horse`, {
 		data: { color: "pintohorse" },
@@ -147,6 +149,24 @@ test("a rider takes the horse to the marketplace and back", async ({ page }) => 
 	await expectArea(page, /^Marketplace map/, TRAVEL_TIMEOUT);
 	await expect(page.getByTestId("travel-prompt")).toContainText(
 		/dismount|ride home/,
+	);
+
+	// Stepping off in town must not strand the farmer. The platform itself is
+	// the ride home, so walk clear of it first, then step down.
+	await walkToward(page, { x: 700, y: 600 }, null, 30_000, 25);
+	await pressUntil(page, "e", async () =>
+		(await page.getByTestId("travel-prompt").textContent())?.includes(
+			"ride the horse",
+		) ?? false,
+	);
+	await expect(page.getByTestId("travel-prompt")).toContainText(
+		"Press E or Enter to ride the horse",
+	);
+	// And climbing back on is just as easy.
+	await pressUntil(page, "e", async () =>
+		(await page.getByTestId("travel-prompt").textContent())?.includes(
+			"dismount",
+		) ?? false,
 	);
 
 	// And it carries the player home again. The stop is a step away, so the

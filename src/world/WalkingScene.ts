@@ -23,12 +23,16 @@ import { HubPlayers } from "./hubPlayers";
 import { InputManager } from "./InputManager";
 import { attachLeadFollowers, clearLeadFollowers, updateLeadFollowers } from "./leadFollowers";
 import type { HorseColor } from "./horseResources";
-import { nearbyInteraction, runWalkInteraction } from "./walkInteraction";
-import { publishWalkPresence } from "./walkPresence";
+import {
+	nearbyInteraction,
+	remountOption,
+	runWalkInteraction,
+} from "./walkInteraction";
+import { publishWalkPresence, reportWalkPosition } from "./walkPresence";
 import { MAP_HEIGHT, MAP_WIDTH } from "./mapData";
 import { updateWalkingPlayer } from "./playerMovement";
 import type { WalkObstacle } from "./walkCollisions";
-import { followWalkCamera } from "./walkCamera";
+import { applyWalkViewport, followWalkCamera } from "./walkCamera";
 import { publishViewTransform } from "./viewTransform";
 import {
 	clearEmoteOnAction,
@@ -114,10 +118,9 @@ export abstract class WalkingScene extends ex.Scene<SceneActivationData> {
 	private clearLocalEmoteHandler?: () => void;
 	private bonkFx?: BonkFx;
 	private readonly playerSpeed = 160;
-	/** Speed factor applied while the player rides a carried horse. */
-	private readonly rideSpeedFactor = 1.28;
+
 	/** The horse the player rode into this scene, if any. */
-	private carriedHorse?: CarriedHorse;
+	protected carriedHorse?: CarriedHorse;
 	/** Last world position sent to `onPlayerPosition`, for move-throttling. */
 	private lastReportedPos: ex.Vector | null = null;
 	/** Wall-clock gameplay step; see `frameClock.ts`. */
@@ -127,11 +130,6 @@ export abstract class WalkingScene extends ex.Scene<SceneActivationData> {
 	protected carryHorse(color: HorseColor): void {
 		this.carriedHorse ??= new CarriedHorse(this, this.player);
 		this.carriedHorse.attach(color);
-	}
-
-	/** Colour of the horse the player rode in on, if any. */
-	protected carriedHorseColor(): HorseColor | null {
-		return this.carriedHorse?.color ?? null;
 	}
 
 	/** A shovel click on another hub player is a cosmetic bonk. */
@@ -241,8 +239,7 @@ export abstract class WalkingScene extends ex.Scene<SceneActivationData> {
 	 * tone instead of the shared grass green.
 	 */
 	protected applyViewport(engine: ex.Engine): void {
-		if (this.backgroundColor) engine.backgroundColor = this.backgroundColor;
-		this.camera.zoom = 1;
+		applyWalkViewport(engine, this.camera, this.backgroundColor);
 	}
 
 	/**
@@ -277,7 +274,7 @@ export abstract class WalkingScene extends ex.Scene<SceneActivationData> {
 		updateWalkingPlayer(
 			this.player,
 			direction,
-			this.playerSpeed * playerSpeedMultiplier() * (mounted ? this.rideSpeedFactor : 1),
+			this.playerSpeed * playerSpeedMultiplier() * (mounted ? 1.28 : 1),
 			step,
 			this.options.obstacles,
 			this.options.worldWidth,
@@ -306,17 +303,17 @@ export abstract class WalkingScene extends ex.Scene<SceneActivationData> {
 				this.traveling = true;
 				void this.travelTo(engine, interaction);
 			},
+			remount: remountOption(this.carriedHorse, this.player.pos),
 		});
 	}
 
 	/** Reports the player's position when it has moved far enough to matter. */
 	private reportPosition(): void {
-		const report = this.options.onPlayerPosition;
-		if (!report) return;
-		const last = this.lastReportedPos;
-		if (last && last.distance(this.player.pos) < 12) return;
-		this.lastReportedPos = this.player.pos.clone();
-		report({ x: this.player.pos.x, y: this.player.pos.y });
+		this.lastReportedPos = reportWalkPosition(
+			this.player.pos,
+			this.lastReportedPos,
+			this.options.onPlayerPosition,
+		);
 	}
 
 	/** Plays any pre-travel animation, then hands off to the destination scene. */
