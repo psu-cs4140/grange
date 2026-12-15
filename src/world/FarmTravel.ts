@@ -5,6 +5,7 @@ import type { InputManager } from "./InputManager";
 import { useLeadStore } from "./leadStore";
 import {
 	FARM_HOUSE_REACH,
+	isNearFarmRide,
 	isNearFarmTrain,
 	isNearFarmTrainCart,
 } from "./mapData";
@@ -110,10 +111,15 @@ export class FarmTravel {
 			this.setPrompt("The Hub World Market is closed at night.");
 			return;
 		}
-		// A rider at the station skips the train entirely: this is the way into
-		// the marketplace while the train is still locked.
-		if (nearTrain && mounted && this.onRideToMarketplace) {
-			this.setPrompt("Press E to ride to the marketplace");
+		// The road east of the farm is the rider's way into the marketplace,
+		// and it is deliberately not the train platform.
+		if (isNearFarmRide(player.pos.x, player.pos.y) && mounted && this.onRideToMarketplace) {
+			this.setPrompt(
+				this.isNight()
+					? "The Hub World Market is closed at night."
+					: "Press E to ride to the marketplace",
+			);
+			if (this.isNight()) return;
 			if (!input.consumePress("KeyE")) return;
 			this.setPrompt(null);
 			this.onRideToMarketplace();

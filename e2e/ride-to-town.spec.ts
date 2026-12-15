@@ -27,6 +27,8 @@ async function walkToward(
 ): Promise<void> {
 	const deadline = Date.now() + timeout;
 	const held = new Set<string>();
+	let lastPos = { x: -1, y: -1 };
+	let stalledSince = Date.now();
 	try {
 		for (;;) {
 			const state = await page.evaluate(() => {
@@ -47,6 +49,20 @@ async function walkToward(
 				throw new Error(
 					`never reached ${prompt} near ${JSON.stringify(target)}; at ${state.x},${state.y} the prompt reads ${JSON.stringify(state.prompt)}`,
 				);
+
+			// Farm props and fences pin a straight-line walk; sidestep when the
+			// player stops making progress rather than burning the whole budget.
+			if (Math.hypot(state.x - lastPos.x, state.y - lastPos.y) > 4) {
+				lastPos = { x: state.x, y: state.y };
+				stalledSince = Date.now();
+			} else if (Date.now() - stalledSince > 1_200) {
+				const dodge = dx >= 0 ? KEY.up : KEY.down;
+				await page.keyboard.down(dodge);
+				await page.waitForTimeout(350);
+				await page.keyboard.up(dodge);
+				stalledSince = Date.now();
+				continue;
+			}
 
 			const want = new Set<string>();
 			if (dx > 20) want.add(KEY.right);
@@ -141,8 +157,8 @@ test("a rider takes the horse to the marketplace and back", async ({ page }) => 
 		) ?? false,
 	);
 
-	// Ride to the platform and take the road into town instead of the train.
-	await walkToward(page, { x: 930, y: 600 }, "ride to the marketplace", 60_000);
+	// Ride east to the road out of the valley — not the train platform.
+	await walkToward(page, { x: 1105, y: 620 }, "ride to the marketplace", 60_000);
 	await pressUntil(page, "e", () => showsArea(page, /^Marketplace map/));
 
 	// The same horse comes along: the arrival is mounted, not on foot.
@@ -151,9 +167,9 @@ test("a rider takes the horse to the marketplace and back", async ({ page }) => 
 		/dismount|ride home/,
 	);
 
-	// Stepping off in town must not strand the farmer. The platform itself is
-	// the ride home, so walk clear of it first, then step down.
-	await walkToward(page, { x: 700, y: 600 }, null, 30_000, 25);
+	// Stepping off in town must not strand the farmer. The west road is the
+	// ride home, so walk clear of it first, then step down.
+	await walkToward(page, { x: -150, y: 600 }, null, 40_000, 25);
 	await pressUntil(page, "e", async () =>
 		(await page.getByTestId("travel-prompt").textContent())?.includes(
 			"ride the horse",
@@ -169,9 +185,9 @@ test("a rider takes the horse to the marketplace and back", async ({ page }) => 
 		) ?? false,
 	);
 
-	// And it carries the player home again. The stop is a step away, so the
-	// prompt has to name the ride home before E means anything but dismount.
-	await walkToward(page, { x: 935, y: 655 }, "ride home", 20_000, 10);
+	// And it carries the player home again. The prompt has to name the ride
+	// home before E means anything but dismount.
+	await walkToward(page, { x: -400, y: 600 }, "ride home", 40_000, 15);
 	await pressUntil(page, "e", () => showsArea(page, /^Farm map/));
 	await expectArea(page, /^Farm map/, TRAVEL_TIMEOUT);
 	// Back in the saddle on the same horse: standing at the platform the prompt

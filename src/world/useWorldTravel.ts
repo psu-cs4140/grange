@@ -4,7 +4,8 @@ import { useNavigate } from "react-router-dom";
 import { useGameStore } from "../store";
 import type { FarmMapScene } from "./FarmMapScene";
 import type { MarketplaceScene } from "./MarketplaceScene";
-import { FARM_TRAIN_ARRIVAL_SPAWN } from "./mapData";
+import { FARM_RIDE_STOP, FARM_TRAIN_ARRIVAL_SPAWN } from "./mapData";
+import { MARKETPLACE_RIDE_STOP } from "./marketplaceData";
 import { markTrainArrival } from "./trainArrival";
 import {
 	type TrainLocation,
@@ -97,7 +98,7 @@ export function useWorldTravel({
 		if (target === username) {
 			await ensureSceneResources("marketplace");
 			await engineRef.current?.goToScene("marketplace", {
-				sceneActivationData: {},
+				sceneActivationData: { spawn: MARKETPLACE_RIDE_STOP },
 			});
 		} else {
 			markTrainArrival("marketplace");
@@ -111,7 +112,7 @@ export function useWorldTravel({
 		if (target === username) {
 			await ensureSceneResources("farm-map");
 			await engineRef.current?.goToScene("farm-map", {
-				sceneActivationData: { spawn: FARM_TRAIN_ARRIVAL_SPAWN },
+				sceneActivationData: { spawn: FARM_RIDE_STOP },
 			});
 		} else {
 			navigate("/world");

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { FarmTravel } from "./FarmTravel";
 import type { InputManager } from "./InputManager";
-import { FARM_TRAIN_STOP } from "./mapData";
+import { FARM_RIDE_STOP, FARM_TRAIN_STOP } from "./mapData";
 import type { TrainController } from "./train";
 
 function scriptedInput(press = false): InputManager {
@@ -16,6 +16,7 @@ function canBoardTrain(canBoard = true): TrainController {
 }
 
 const atStation = { pos: { x: FARM_TRAIN_STOP.x, y: FARM_TRAIN_STOP.y } };
+const onRoad = { pos: { x: FARM_RIDE_STOP.x, y: FARM_RIDE_STOP.y } };
 const awayFromStation = { pos: { x: 200, y: 200 } };
 
 /**
@@ -49,7 +50,7 @@ function update(
 }
 
 describe("riding into town", () => {
-	it("offers the horse instead of the train while mounted at the station", () => {
+	it("offers the horse on the eastern road while mounted", () => {
 		const prompts: (string | null)[] = [];
 		const ride = vi.fn();
 		const board = vi.fn();
@@ -62,7 +63,7 @@ describe("riding into town", () => {
 			ride,
 		);
 
-		update(travel, atStation, scriptedInput(true), true);
+		update(travel, onRoad, scriptedInput(true), true);
 
 		expect(prompts).toContain("Press E to ride to the marketplace");
 		expect(ride).toHaveBeenCalledTimes(1);
@@ -103,7 +104,7 @@ describe("riding into town", () => {
 			ride,
 		);
 
-		update(travel, atStation, scriptedInput(true), true);
+		update(travel, onRoad, scriptedInput(true), true);
 
 		expect(prompts[prompts.length - 1]).toBe(
 			"The Hub World Market is closed at night.",
@@ -111,7 +112,25 @@ describe("riding into town", () => {
 		expect(ride).not.toHaveBeenCalled();
 	});
 
-	it("says nothing about town when the rider is away from the station", () => {
+	it("keeps the train platform for the train, even on horseback", () => {
+		const prompts: (string | null)[] = [];
+		const ride = vi.fn();
+		const travel = new FarmTravel(
+			(prompt) => prompts.push(prompt),
+			vi.fn(),
+			vi.fn(),
+			true,
+			() => false,
+			ride,
+		);
+
+		update(travel, atStation, scriptedInput(true), true);
+
+		expect(prompts).not.toContain("Press E to ride to the marketplace");
+		expect(ride).not.toHaveBeenCalled();
+	});
+
+	it("says nothing about town when the rider is away from the road", () => {
 		const prompts: (string | null)[] = [];
 		const travel = new FarmTravel(
 			(prompt) => prompts.push(prompt),

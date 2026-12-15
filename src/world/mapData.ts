@@ -199,6 +199,19 @@ export const FARM_TRAIN_ENGINE_STOP = { x: 1070, y: 600 } as const;
  * the parked train so they rise out from behind it. */
 export const FARM_TRAIN_ARRIVAL_SPAWN = { x: 960, y: 530 } as const;
 
+/**
+ * Where a rider leaves the farm on horseback: the eastern road out of the
+ * valley, well clear of the train platform so the two routes never overlap.
+ */
+export const FARM_RIDE_STOP = { x: 1105, y: 620 } as const;
+/** How close a rider must be to the eastern road to take it. */
+export const FARM_RIDE_REACH = 70;
+
+/** True when a mounted player stands where the road leaves the farm. */
+export function isNearFarmRide(x: number, y: number): boolean {
+	return Math.hypot(x - FARM_RIDE_STOP.x, y - FARM_RIDE_STOP.y) <= FARM_RIDE_REACH;
+}
+
 /** The cart and engine share one continuous boarding area. */
 export function isNearFarmTrain(x: number, y: number): boolean {
 	const nearestX = Math.max(

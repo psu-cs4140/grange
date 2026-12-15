@@ -15,6 +15,7 @@ import {
 	MARKETPLACE_ROWS,
 	MARKETPLACE_SEED_MARKET_ENTRANCE,
 	MARKETPLACE_TRAIN_DEPOT,
+	MARKETPLACE_RIDE_STOP,
 	MARKETPLACE_TRAIN_STOP,
 	MARKETPLACE_WIDTH,
 	BUTCHER_ENTRANCE,
@@ -82,8 +83,9 @@ export class MarketplaceScene extends WalkingScene {
 					},
 				},
 				{
-					// A rider leaves the way they came in — same platform, no train.
-					position: ex.vec(MARKETPLACE_TRAIN_STOP.x, MARKETPLACE_TRAIN_STOP.y),
+					// A rider leaves by the west road they came in on, not the
+					// train platform.
+					position: ex.vec(MARKETPLACE_RIDE_STOP.x, MARKETPLACE_RIDE_STOP.y),
 					prompt: "Press E to ride home to your farm",
 					mountedOnly: true,
 					action: () => {
@@ -204,16 +206,16 @@ export class MarketplaceScene extends WalkingScene {
 		);
 		this.walt = new MarketplaceWalt(this);
 		this.addPlayer();
-		// The player exists only after `addPlayer`, so the carried horse is
-		// seated here rather than at the top of the method.
-		const carried = takeCarriedHorse();
-		if (carried) this.carryHorse(carried);
 	}
 
 	override onActivate(
 		context: ex.SceneActivationContext<SceneActivationData>,
 	): void {
 		super.onActivate(context);
+		// Seating happens after the spawn is applied, so the horse lands with
+		// the player on the west road rather than at the default spawn.
+		const carried = takeCarriedHorse();
+		if (carried) this.carryHorse(carried);
 		this.train?.reset(context.data?.trainArriving ?? false);
 		this.autoWaltShownStage = null;
 	}
