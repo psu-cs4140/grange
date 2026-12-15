@@ -45,6 +45,7 @@ import { selectedFarmItem } from "./fenceActions";
 import { FenceLayer } from "./fenceRendering";
 import { FrameClock } from "./frameClock";
 import { farmHorseSpawns } from "./horseData";
+import { setCarriedHorse, takeCarriedHorse } from "./ridingState";
 import { HorseRiding } from "./horseRiding";
 import { InputManager } from "./InputManager";
 import { clearLeadFollowers, updateLeadFollowers } from "./leadFollowers";
@@ -117,7 +118,11 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 			onOpenTravel,
 			isOwner,
 			isNightNow,
-			onRideToMarketplace,
+			() => {
+				const color = this.riding.currentColor();
+				if (color) setCarriedHorse(color);
+				onRideToMarketplace?.();
+			},
 		);
 		this.riding = new HorseRiding((prompt) =>
 			this.fishing.setRidePrompt(prompt),
@@ -158,6 +163,7 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 		// Populate the herd: the farm's own horse once the storyline grants one,
 		// otherwise the starter herd.
 		this.riding.spawn(this, farmWalkObstacles, farmHorseSpawns(farm?.horse));
+
 
 		this.toolInput = new FarmToolInput({
 			owner: this.owner,
@@ -213,6 +219,10 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 		this.sign.syncVisibility(hasTrain, useNpcStore.getState().status?.stage);
 		this.presence?.update(0);
 		this.emotes.attach();
+		// Coming back from town, the player lands in the saddle on the same
+		// horse. Scenes are activated, not re-initialised, so this lives here.
+		const carried = takeCarriedHorse();
+		if (carried) this.riding.mountOwned(this.player, carried);
 	}
 
 	/** Swaps the herd in place when the farm gains or loses its own horse. */

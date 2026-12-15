@@ -9,8 +9,11 @@ export interface HorseSpawn {
 	roam: number;
 }
 
-/** The three farm horses graze in the open grass clear of the tilled field:
- * two beside the barn on the right, one by the farmhouse on the left. */
+/**
+ * Where the starter herd used to graze. Kept as the layout a farm's own horse
+ * uses when it has no home of its own; nothing spawns here for free any more —
+ * Walt's tomato order is what puts a horse on the farm.
+ */
 export const HORSE_SPAWNS: readonly HorseSpawn[] = [
 	{ color: "blackhorse", x: 890, y: 470, roam: 110 },
 	{ color: "pintohorse", x: 1060, y: 495, roam: 85 },
@@ -27,16 +30,13 @@ const KNOWN_COLORS: readonly HorseColor[] = [
 export const OWNED_HORSE_HOME = { x: 900, y: 500, roam: 70 } as const;
 
 /**
- * The herd a farm should have.
+ * The herd a farm should have: exactly the horse it owns, or none at all.
  *
- * A farm that owns a horse (`farm.horse`) gets exactly that one, tied to the
- * farm so it can be carried into town. Farms that have not met the storyline's
- * first horse keep the free-roaming starter herd, which is also what keeps a
- * brand-new account able to ride anywhere at all.
+ * A farm with no horse cannot ride anywhere, which is the point — Walt's ten
+ * tomatoes are the first way into the marketplace. The train is the other.
  */
 export function farmHorseSpawns(horse: string | null | undefined): readonly HorseSpawn[] {
-	if (!horse) return HORSE_SPAWNS;
 	const color = KNOWN_COLORS.find((known) => known === horse);
-	if (!color) return HORSE_SPAWNS;
+	if (!color) return [];
 	return [{ color, ...OWNED_HORSE_HOME }];
 }

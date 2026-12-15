@@ -1,41 +1,22 @@
 import { expect, type Page, test } from "@playwright/test";
 import { register, uniqueName } from "./helpers";
-import { BASE } from "./support/auth";
+import { BASE, waitForWorld } from "./support/auth";
 import { expectArea, TRAVEL_TIMEOUT } from "./support/nav";
 
-/**
- * Waits for the world to be interactive, re-entering the route once if the
- * first load raced the session check and bounced to a menu (a cold Phoenix
- * takes noticeably longer to answer `/api/auth/me` than a warm one).
- */
-async function ensureWorld(page: Page): Promise<void> {
-	const ready = () =>
-		page.evaluate(() =>
-			Boolean(document.querySelector('main[data-world-ready="true"]')),
-		);
-	for (let attempt = 0; attempt < 2; attempt++) {
-		await page
-			.waitForFunction(
-				() => Boolean(document.querySelector('main[data-world-ready="true"]')),
-				null,
-				{ timeout: 45_000 },
-			)
-			.catch(() => {});
-		if (await ready()) return;
-		await page.goto(`${BASE}/world`);
-	}
-	if (!(await ready())) throw new Error("the world never became interactive");
-}
-
 /** Movement key for each axis, matching the world's KeyboardEvent.code names. */
-const KEY = { left: "ArrowLeft", right: "ArrowRight", up: "ArrowUp", down: "ArrowDown" };
+const KEY = {
+	left: "ArrowLeft",
+	right: "ArrowRight",
+	up: "ArrowUp",
+	down: "ArrowDown",
+};
 
 /**
  * Steers toward a point until the travel prompt names `prompt`, or the point is
  * within `radius`.
  *
  * A fixed held key cannot do this: the e2e walk runs at triple speed, so a few
- * seconds overshoot the grazing herd and pin the player against the map edge.
+ * seconds overshoot the horse and pin the player against the map edge.
  */
 async function walkToward(
 	page: Page,
@@ -84,26 +65,98 @@ async function walkToward(
 }
 
 /**
- * The train is the only way into town today, so a farm without one has no
- * marketplace at all. Riding out gives every player a second route long before
- * the storyline hands them a train.
+ * Presses an action key until `check` passes.
+ *
+ * Deliberately not a long hold: the world counts every keydown, so holding E
+ * mounts the horse and then dismounts again on the auto-repeat. A single quick
+ * press is occasionally dropped between frames, so it is repeated instead.
  */
-test("a rider reaches the marketplace without a train", async ({ page }) => {
-	test.setTimeout(180_000);
+async function pressUntil(
+	page: Page,
+	key: string,
+	check: () => Promise<boolean>,
+	attempts = 5,
+): Promise<void> {
+	for (let attempt = 0; attempt < attempts; attempt++) {
+		await page.keyboard.press(key);
+		await page.waitForTimeout(500);
+		if (await check()) return;
+	}
+	throw new Error(`pressing ${key} never reached the expected state`);
+}
 
-	// The UI signup signs the account in *and* opens the farm, so the world is
-	// live before the first keystroke; the API shortcut raced the cookie here.
+/** True when the world canvas is showing `label`. */
+async function showsArea(page: Page, label: RegExp): Promise<boolean> {
+	const aria = await page
+		.locator("canvas.farm-map-canvas")
+		.getAttribute("aria-label");
+	return aria !== null && label.test(aria);
+}
+
+/** Blocks until the world is interactive, re-entering the route once. */
+async function ensureWorld(page: Page): Promise<void> {
+	const ready = () =>
+		page.evaluate(() =>
+			Boolean(document.querySelector('main[data-world-ready="true"]')),
+		);
+	for (let attempt = 0; attempt < 2; attempt++) {
+		await page
+			.waitForFunction(
+				() => Boolean(document.querySelector('main[data-world-ready="true"]')),
+				null,
+				{ timeout: 45_000 },
+			)
+			.catch(() => {});
+		if (await ready()) return;
+		await page.goto(`${BASE}/world`);
+	}
+	if (!(await ready())) throw new Error("the world never became interactive");
+}
+
+/**
+ * Walt's tomato order is the only way a farm gets a horse, so the spec grants
+ * one through the test hook before booting the world it rides in.
+ */
+test("a rider takes the horse to the marketplace and back", async ({ page }) => {
+	test.setTimeout(240_000);
+
 	await register(page, uniqueName("Rider")).catch(() => {});
 	await ensureWorld(page);
+	await page.request.post(`${BASE}/api/dev/horse`, {
+		data: { color: "pintohorse" },
+	});
+	// The market — and the ride into it — closes at night, and the world clock
+	// runs on real time, so the trip has to start in daylight.
+	await page.request.post(`${BASE}/api/dev/day`);
+	await page.goto(`${BASE}/world`);
+	await waitForWorld(page);
 
-	// The black horse grazes east of the spawn, beside the barn.
-	await walkToward(page, { x: 890, y: 470 }, "ride a horse");
-	await page.keyboard.press("e");
-	await expect(page.getByTestId("travel-prompt")).toContainText("dismount");
+	// The farm's own horse grazes beside the barn.
+	await walkToward(page, { x: 900, y: 500 }, "ride a horse");
+	await pressUntil(page, "e", async () =>
+		(await page.getByTestId("travel-prompt").textContent())?.includes(
+			"dismount",
+		) ?? false,
+	);
 
 	// Ride to the platform and take the road into town instead of the train.
 	await walkToward(page, { x: 930, y: 600 }, "ride to the marketplace", 60_000);
-	await page.keyboard.press("e");
+	await pressUntil(page, "e", () => showsArea(page, /^Marketplace map/));
 
+	// The same horse comes along: the arrival is mounted, not on foot.
 	await expectArea(page, /^Marketplace map/, TRAVEL_TIMEOUT);
+	await expect(page.getByTestId("travel-prompt")).toContainText(
+		/dismount|ride home/,
+	);
+
+	// And it carries the player home again. The stop is a step away, so the
+	// prompt has to name the ride home before E means anything but dismount.
+	await walkToward(page, { x: 935, y: 655 }, "ride home", 20_000, 10);
+	await pressUntil(page, "e", () => showsArea(page, /^Farm map/));
+	await expectArea(page, /^Farm map/, TRAVEL_TIMEOUT);
+	// Back in the saddle on the same horse: standing at the platform the prompt
+	// offers the trip to town again, off the platform it offers the dismount.
+	await expect(page.getByTestId("travel-prompt")).toContainText(
+		/ride to the marketplace|dismount/,
+	);
 });

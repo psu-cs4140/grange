@@ -147,6 +147,23 @@ defmodule GrangeWeb.DevController do
     end
   end
 
+  @doc """
+  Skips the world clock to daytime, for e2e runs that need an open market.
+
+  Riding and the train both refuse to travel at night, and the clock runs on
+  real time, so a suite that ignored it would fail for twelve minutes at a
+  stretch.
+  """
+  def day(conn, _params) do
+    case Accounts.resolve_token(get_session(conn, @session_key)) do
+      {:ok, _user} ->
+        json(conn, %{ok: true, time: Grange.WorldClock.skip_to_day()})
+
+      :error ->
+        unauthorized(conn)
+    end
+  end
+
   @doc "Unlocks the train for the signed-in player for e2e coverage."
   def train(conn, _params) do
     case Accounts.resolve_token(get_session(conn, @session_key)) do

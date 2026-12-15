@@ -1,6 +1,7 @@
 import * as ex from "excalibur";
 import { type Horse, spawnHorses } from "./horse";
 import type { HorseSpawn } from "./horseData";
+import type { HorseColor } from "./horseResources";
 import { nearestWithin } from "./horseLogic";
 import type { InputManager, InputVector } from "./InputManager";
 import type { WalkObstacle } from "./walkCollisions";
@@ -78,6 +79,22 @@ export class HorseRiding {
 	/** True while a horse is being ridden (the farmer is hidden). */
 	isMounted(): boolean {
 		return this.ridden !== null;
+	}
+
+	/** Colour of the horse under the player, for carrying it between scenes. */
+	currentColor(): HorseColor | null {
+		return this.ridden?.horseColor ?? null;
+	}
+
+	/**
+	 * Seats the player on the herd's horse of `color` without a walk-up, for
+	 * arriving in town already mounted.
+	 */
+	mountOwned(player: ex.Actor, color: HorseColor): boolean {
+		const horse = this.horses.find((candidate) => candidate.horseColor === color);
+		if (!horse) return false;
+		this.mount(player, horse);
+		return true;
 	}
 
 	/**

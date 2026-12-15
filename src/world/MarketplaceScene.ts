@@ -23,6 +23,7 @@ import {
 } from "./marketplaceData";
 import { marketplaceImages } from "./marketplaceResources";
 import { TILE_SIZE } from "./mapData";
+import { setCarriedHorse, takeCarriedHorse } from "./ridingState";
 import { marketplaceWalkObstacles } from "./sceneObstacles";
 import { addProps, addTerrain } from "./sceneRendering";
 import { findTrainRest, TrainController } from "./train";
@@ -57,6 +58,7 @@ export class MarketplaceScene extends WalkingScene {
 		onPlayerPosition: (position: { x: number; y: number }) => void,
 		onOpenRealtor: () => void,
 		private readonly onTalkToWalt?: () => void,
+		onRideHome?: () => void,
 	) {
 		super({
 			area: "Marketplace",
@@ -77,6 +79,16 @@ export class MarketplaceScene extends WalkingScene {
 						} else {
 							onOpenTravel();
 						}
+					},
+				},
+				{
+					// A rider leaves the way they came in — same platform, no train.
+					position: ex.vec(MARKETPLACE_TRAIN_STOP.x, MARKETPLACE_TRAIN_STOP.y),
+					prompt: "Press E to ride home to your farm",
+					mountedOnly: true,
+					action: () => {
+						setCarriedHorse(this.carriedHorseColor());
+						onRideHome?.();
 					},
 				},
 				{
@@ -192,6 +204,10 @@ export class MarketplaceScene extends WalkingScene {
 		);
 		this.walt = new MarketplaceWalt(this);
 		this.addPlayer();
+		// The player exists only after `addPlayer`, so the carried horse is
+		// seated here rather than at the top of the method.
+		const carried = takeCarriedHorse();
+		if (carried) this.carryHorse(carried);
 	}
 
 	override onActivate(

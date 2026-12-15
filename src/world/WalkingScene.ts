@@ -9,6 +9,7 @@ import {
 import { useNotificationStore } from "../notifications/notificationStore";
 import { useGameStore } from "../store";
 import { BonkFx } from "./bonkFx";
+import { CarriedHorse } from "./carriedHorse";
 import { depthForY } from "./depth";
 import { addFarmerGraphics, updateFarmerGraphics } from "./farmerSprite";
 import { FrameClock } from "./frameClock";
@@ -21,11 +22,13 @@ import {
 import { HubPlayers } from "./hubPlayers";
 import { InputManager } from "./InputManager";
 import { attachLeadFollowers, clearLeadFollowers, updateLeadFollowers } from "./leadFollowers";
-import { MAX_INTERACTION_DISTANCE } from "./interaction";
+import type { HorseColor } from "./horseResources";
+import { nearbyInteraction, runWalkInteraction } from "./walkInteraction";
+import { publishWalkPresence } from "./walkPresence";
 import { MAP_HEIGHT, MAP_WIDTH } from "./mapData";
 import { updateWalkingPlayer } from "./playerMovement";
 import type { WalkObstacle } from "./walkCollisions";
-import { cameraAxis } from "./viewport";
+import { followWalkCamera } from "./walkCamera";
 import { publishViewTransform } from "./viewTransform";
 import {
 	clearEmoteOnAction,
@@ -60,6 +63,8 @@ export interface SceneInteraction {
 	radius?: number;
 	/** Controls whether the prompt shows; omit to always allow. */
 	canInteract?: () => boolean;
+	/** Only reachable while the player is mounted (the ride home, for example). */
+	mountedOnly?: boolean;
 	/** Travel to another scene when pressed. Omit for an in-place action. */
 	destination?: WorldSceneName;
 	destinationSpawn?: SceneSpawn;
@@ -109,10 +114,25 @@ export abstract class WalkingScene extends ex.Scene<SceneActivationData> {
 	private clearLocalEmoteHandler?: () => void;
 	private bonkFx?: BonkFx;
 	private readonly playerSpeed = 160;
+	/** Speed factor applied while the player rides a carried horse. */
+	private readonly rideSpeedFactor = 1.28;
+	/** The horse the player rode into this scene, if any. */
+	private carriedHorse?: CarriedHorse;
 	/** Last world position sent to `onPlayerPosition`, for move-throttling. */
 	private lastReportedPos: ex.Vector | null = null;
 	/** Wall-clock gameplay step; see `frameClock.ts`. */
 	protected readonly frameClock = new FrameClock();
+
+	/** Seats the player on the horse they rode in on. */
+	protected carryHorse(color: HorseColor): void {
+		this.carriedHorse ??= new CarriedHorse(this, this.player);
+		this.carriedHorse.attach(color);
+	}
+
+	/** Colour of the horse the player rode in on, if any. */
+	protected carriedHorseColor(): HorseColor | null {
+		return this.carriedHorse?.color ?? null;
+	}
 
 	/** A shovel click on another hub player is a cosmetic bonk. */
 	private readonly handleHubClick = (evt: ex.PointerEvent): void => {
@@ -253,10 +273,11 @@ export abstract class WalkingScene extends ex.Scene<SceneActivationData> {
 		}
 		if (emoteWheelFreezesFrame(this.inputManager, this.player)) return;
 		const direction = this.inputManager.getMovementVector();
+		const mounted = this.carriedHorse?.isMounted ?? false;
 		updateWalkingPlayer(
 			this.player,
 			direction,
-			this.playerSpeed * playerSpeedMultiplier(),
+			this.playerSpeed * playerSpeedMultiplier() * (mounted ? this.rideSpeedFactor : 1),
 			step,
 			this.options.obstacles,
 			this.options.worldWidth,
@@ -264,43 +285,28 @@ export abstract class WalkingScene extends ex.Scene<SceneActivationData> {
 			this.options.worldMinX,
 			this.options.worldMinY,
 		);
-		if (this.options.worldWidth) {
-			const minX = this.options.worldMinX ?? 0;
-			const minY = this.options.worldMinY ?? 0;
-			const worldWidth = this.options.worldWidth;
-			const worldHeight = this.options.worldHeight ?? MAP_HEIGHT;
-			this.camera.pos = ex.vec(
-				cameraAxis(this.player.pos.x, engine.halfDrawWidth, minX, worldWidth),
-				cameraAxis(this.player.pos.y, engine.halfDrawHeight, minY, worldHeight),
-			);
-		}
+		followWalkCamera(engine, this.camera, this.player.pos, this.options);
 		clearEmoteOnAction(this.inputManager, this.player);
-		updateFarmerGraphics(this.player, direction);
+		if (mounted) this.carriedHorse?.follow(direction);
+		else updateFarmerGraphics(this.player, direction);
 		this.reportPosition();
-		if (this.options.hubArea) {
-			const hasTrain = useGameStore.getState().activeFarm?.has_train !== false;
-			if (hasTrain) {
-				publishHubPosition(this.player.pos.x, this.player.pos.y);
-			}
-		}
+		publishWalkPresence(this.options.hubArea, this.player.pos);
 
-		const interaction = this.options.interactions.find(
-			(candidate) =>
-				(candidate.canInteract?.() ?? true) &&
-				this.player.pos.distance(candidate.position) <=
-					(candidate.radius ?? MAX_INTERACTION_DISTANCE),
-		);
-		this.setPrompt(interaction?.prompt ?? null);
-		if (interaction && this.inputManager.consumePress("KeyE")) {
-			this.setPrompt(null);
-			if (interaction.action) {
-				interaction.action();
-				return;
-			}
-			if (!interaction.destination) return;
-			this.traveling = true;
-			void this.travelTo(engine, interaction);
-		}
+		runWalkInteraction({
+			interaction: nearbyInteraction(
+				this.options.interactions,
+				this.player.pos,
+				mounted,
+			),
+			nextPrompt: (prompt) => this.setPrompt(prompt),
+			input: this.inputManager,
+			mounted,
+			dismount: () => this.carriedHorse?.dismount(),
+			startTravel: (interaction) => {
+				this.traveling = true;
+				void this.travelTo(engine, interaction);
+			},
+		});
 	}
 
 	/** Reports the player's position when it has moved far enough to matter. */

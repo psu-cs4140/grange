@@ -105,6 +105,19 @@ export function useWorldTravel({
 		}
 	}, [target, username, navigate, sceneRef, engineRef]);
 
+	/** Rides back to the farm on the horse standing in the marketplace. */
+	const rideHome = useCallback(async () => {
+		if (!target) return;
+		if (target === username) {
+			await ensureSceneResources("farm-map");
+			await engineRef.current?.goToScene("farm-map", {
+				sceneActivationData: { spawn: FARM_TRAIN_ARRIVAL_SPAWN },
+			});
+		} else {
+			navigate("/world");
+		}
+	}, [target, username, navigate, engineRef]);
+
 	const openTravelMenu = useCallback(
 		(location: TrainLocation, onCancel: () => void) => {
 			const hasTrain = useGameStore.getState().activeFarm?.has_train !== false;
@@ -139,5 +152,10 @@ export function useWorldTravel({
 		);
 	}, [openTravelMenu, marketRef]);
 
-	return { openFarmTravelMenu, openMarketplaceTravelMenu, rideToMarketplace };
+	return {
+		openFarmTravelMenu,
+		openMarketplaceTravelMenu,
+		rideToMarketplace,
+		rideHome,
+	};
 }

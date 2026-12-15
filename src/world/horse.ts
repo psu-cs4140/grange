@@ -17,6 +17,7 @@ import {
 } from "./horseSprite";
 import type { InputVector } from "./InputManager";
 import { MAP_HEIGHT, MAP_WIDTH } from "./mapData";
+import type { HorseColor } from "./horseResources";
 import { moveAroundObstacles, type WalkObstacle } from "./walkCollisions";
 
 /** Ambient grazing speed, comfortably slower than the farmer's brisk 160. */
@@ -48,6 +49,8 @@ const WORLD_BOUNDS: WanderBounds = {
  */
 export class Horse extends ex.Actor {
 	private readonly art: HorseGraphics;
+	/** Colour key, so a scene can find the horse its player rode in on. */
+	readonly horseColor: HorseColor;
 	private readonly home: Point;
 	private readonly roam: number;
 	private readonly obstacles: WalkObstacle[];
@@ -73,6 +76,7 @@ export class Horse extends ex.Actor {
 			anchor: ex.vec(0.5, 1),
 			z: 100 + Math.floor(spawn.y),
 		});
+		this.horseColor = spawn.color;
 		this.home = { x: spawn.x, y: spawn.y };
 		this.roam = spawn.roam;
 		this.obstacles = obstacles;
