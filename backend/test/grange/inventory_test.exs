@@ -95,15 +95,23 @@ defmodule Grange.InventoryTest do
     assert Inventory.seed_item("bogus") == nil
   end
 
-  test "the starter layout is created once and includes tools, fence, and seeds" do
+  test "the starter layout is created once and holds only the five starter items" do
     FarmStore.ensure("Alice")
     slots = Inventory.layout("Alice")
 
     assert find_slot(slots, "hotbar", 0) == %{area: "hotbar", slot: 0, item: "hoe", count: 1}
     assert find_slot(slots, "hotbar", 1).item == "seed-bag"
     assert find_slot(slots, "hotbar", 2).item == "watering-can"
-    assert find_slot(slots, "hotbar", 5).item == "fence"
+    assert find_slot(slots, "hotbar", 3).item == "scythe"
     assert find_slot(slots, "hotbar", 6).item == "shovel"
+
+    # A fresh account gets no fences, gates or fishing rods.
+    assert find_slot(slots, "hotbar", 4) == nil
+    assert find_slot(slots, "hotbar", 5) == nil
+    assert find_slot(slots, "hotbar", 7) == nil
+
+    assert Enum.sort(Enum.map(slots, & &1.item)) ==
+             Enum.sort(["hoe", "seed-bag", "watering-can", "scythe", "shovel"])
 
     FarmStore.ensure("Alice")
     assert length(Inventory.layout("Alice")) == length(slots)

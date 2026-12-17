@@ -166,16 +166,15 @@ test("deposited produce is not mirrored back into the inventory", async ({
 	});
 	expect(seeded.ok(), await seeded.text()).toBe(true);
 
-	// The produce lands in the first free hotbar slot (index 7, key 8).
-	const hudTomato = page.getByTestId("slot-hotbar-7");
-	await expect(hudTomato).toHaveAttribute("data-item", "tomato");
+	// The produce lands in the first free hotbar slot, whichever index that is.
+	const playerHotbar = page.getByTestId("barn-player-hotbar");
+	const hudTomato = page.getByTestId("hotbar").locator('[data-item="tomato"]');
+	await expect(hudTomato).toHaveCount(1);
 	await expect(hudTomato).toHaveAttribute("data-count", "5");
 
 	await openBarn(page);
-	await page
-		.getByTestId("barn-player-hotbar")
-		.getByTestId("slot-hotbar-7")
-		.click({ modifiers: ["Shift"] });
+	await expect(playerHotbar.locator('[data-item="tomato"]')).toHaveCount(1);
+	await playerHotbar.locator('[data-item="tomato"]').click({ modifiers: ["Shift"] });
 
 	await expect(page.getByTestId("barn-slot-0")).toHaveAttribute(
 		"data-item",
@@ -188,11 +187,7 @@ test("deposited produce is not mirrored back into the inventory", async ({
 
 	// The farm broadcast used to re-add the deposited stack to the hotbar.
 	await page.waitForTimeout(500);
-	const playerHotbar = page.getByTestId("barn-player-hotbar");
-	await expect(playerHotbar.getByTestId("slot-hotbar-7")).toHaveAttribute(
-		"data-item",
-		"",
-	);
+	await expect(playerHotbar.locator('[data-item="tomato"]')).toHaveCount(0);
 
 	// A reload must not resurrect it from the barn ledger either.
 	await page.reload();
@@ -206,10 +201,7 @@ test("deposited produce is not mirrored back into the inventory", async ({
 		"data-count",
 		"5",
 	);
-	await expect(playerHotbar.getByTestId("slot-hotbar-7")).toHaveAttribute(
-		"data-item",
-		"",
-	);
+	await expect(playerHotbar.locator('[data-item="tomato"]')).toHaveCount(0);
 
 	// Taking it back restores exactly one stack, not two.
 	await page.getByTestId("barn-slot-0").click();
@@ -217,14 +209,9 @@ test("deposited produce is not mirrored back into the inventory", async ({
 		"data-item",
 		"",
 	);
-	await expect(playerHotbar.getByTestId("slot-hotbar-7")).toHaveAttribute(
-		"data-item",
-		"tomato",
-	);
-	await expect(playerHotbar.getByTestId("slot-hotbar-7")).toHaveAttribute(
-		"data-count",
-		"5",
-	);
+	const restored = playerHotbar.locator('[data-item="tomato"]');
+	await expect(restored).toHaveCount(1);
+	await expect(restored).toHaveAttribute("data-count", "5");
 });
 
 test("a dragged stack lands in the storage slot it is dropped on", async ({

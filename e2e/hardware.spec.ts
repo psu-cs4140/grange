@@ -36,9 +36,9 @@ test("the hardware stall opens a market window and sells sprinklers", async ({
 	await expect(
 		page.getByTestId("market-item-fence").locator("img"),
 	).toHaveCount(1);
-	await expect(page.getByTestId("market-owned-fence")).toContainText("20");
+	await expect(page.getByTestId("market-owned-fence")).toContainText("0");
 	await page.getByTestId("market-action-fence").click();
-	await expect(page.getByTestId("market-owned-fence")).toContainText("21");
+	await expect(page.getByTestId("market-owned-fence")).toContainText("1");
 	await expect(page.getByTestId("farm-balance")).toContainText("95");
 
 	// Automation tab sells sprinklers.
@@ -81,6 +81,7 @@ test("a sprinkler placed on tilled soil waters its 2x2", async ({ page }) => {
 
 	// Select the sprinkler and drop it on the corner that covers the tilled tile.
 	await sprinklerSlot.click();
+	await expect(sprinklerSlot).toHaveClass(/inv-slot-selected/);
 	const corner = await worldPoint(page, 9 * TILE_SIZE, 9 * TILE_SIZE);
 	await page.mouse.move(corner.x, corner.y);
 	await page.mouse.down();

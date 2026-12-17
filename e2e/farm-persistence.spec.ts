@@ -41,8 +41,7 @@ test("seed counts and inventory layout survive a page refresh", async ({
 	);
 	await page.keyboard.press("i");
 
-	// Split the fence stack too, proving non-seed counts keep their layout.
-	await page.getByTestId("slot-hotbar-5").click({ button: "right" });
+	// A fresh account starts without fences, so there is no spare stack to split.
 
 	await expect
 		.poll(async () => {
@@ -76,15 +75,12 @@ test("seed counts and inventory layout survive a page refresh", async ({
 					count: number;
 				}>;
 			};
+			// The starter kit is tools and seeds only: no fences, gates or rods.
 			return data.slots?.some(
-				(slot) =>
-					slot.area === "grid" &&
-					slot.slot === 1 &&
-					slot.item === "fence" &&
-					slot.count === 10,
+				(slot) => slot.item === "fence" || slot.item === "gate" || slot.item === "bamboo",
 			);
 		})
-		.toBe(true);
+		.toBe(false);
 
 	// The server owns the seed count, so reloading must not restore the starter
 	// 10, and the saved layout must come back with it.
@@ -101,10 +97,6 @@ test("seed counts and inventory layout survive a page refresh", async ({
 		"data-count",
 		"5",
 	);
-	await expect(page.getByTestId("slot-hotbar-5")).toHaveAttribute(
-		"data-count",
-		"10",
-	);
 	await page.keyboard.press("i");
 	await expect(page.getByTestId("slot-grid-0")).toHaveAttribute(
 		"data-item",
@@ -113,13 +105,5 @@ test("seed counts and inventory layout survive a page refresh", async ({
 	await expect(page.getByTestId("slot-grid-0")).toHaveAttribute(
 		"data-count",
 		"4",
-	);
-	await expect(page.getByTestId("slot-grid-1")).toHaveAttribute(
-		"data-item",
-		"fence",
-	);
-	await expect(page.getByTestId("slot-grid-1")).toHaveAttribute(
-		"data-count",
-		"10",
 	);
 });

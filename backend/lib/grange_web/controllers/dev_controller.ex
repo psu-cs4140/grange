@@ -8,9 +8,11 @@ defmodule GrangeWeb.DevController do
 
   use Phoenix.Controller, formats: [:json]
 
-  alias Grange.{Accounts, Barn, Crops, FarmStore, NpcQuest, PlayerItems}
+  alias Grange.{Accounts, Barn, Crops, FarmRecord, FarmStore, NpcQuest, PlayerItems, Repo}
 
   @session_key :user_token
+  @supply_items ~w(fence gate)
+  @extra_items ~w(bamboo)
 
   @doc "Funds the signed-in fixture account during a browser test run."
   def fund_wallet(conn, %{"amount" => amount}) when is_integer(amount) and amount in 1..100_000 do
@@ -80,7 +82,7 @@ defmodule GrangeWeb.DevController do
     end
   end
 
-  @doc "Grants catalyst items to the signed-in player for e2e coverage."
+  @doc "Grants test items (catalysts, bamboo, or farm fence/gate supplies) to the signed-in player for e2e coverage."
   def item(conn, params) do
     case Accounts.resolve_token(get_session(conn, @session_key)) do
       {:ok, user} ->
@@ -96,12 +98,42 @@ defmodule GrangeWeb.DevController do
     item = Map.get(params, "item")
     count = Map.get(params, "count", 1)
 
-    if is_binary(item) and Crops.catalyst?(item) and is_integer(count) and count > 0 do
-      PlayerItems.add(owner, item, count)
-      json(conn, %{ok: true, items: PlayerItems.map(owner)})
+    if valid_grant?(item, count) do
+      grant_valid(conn, owner, item, count)
     else
       conn |> put_status(:bad_request) |> json(%{ok: false, error: "invalid item"})
     end
+  end
+
+  defp valid_grant?(item, count), do: valid_item?(item) and is_integer(count) and count > 0
+
+  defp valid_item?(item) when item in @supply_items, do: true
+  defp valid_item?(item) when item in @extra_items, do: true
+  defp valid_item?(item) when is_binary(item), do: Crops.catalyst?(item)
+  defp valid_item?(_item), do: false
+
+  defp grant_valid(conn, owner, item, count) when item in @supply_items,
+    do: grant_supply(conn, owner, item, count)
+
+  defp grant_valid(conn, owner, item, count) do
+    PlayerItems.add(owner, item, count)
+    json(conn, %{ok: true, items: PlayerItems.map(owner)})
+  end
+
+  defp grant_supply(conn, owner, item, count) do
+    farm = Repo.get!(FarmRecord, owner)
+
+    updated =
+      case item do
+        "fence" -> Ecto.Changeset.change(farm, fence_count: farm.fence_count + count)
+        "gate" -> Ecto.Changeset.change(farm, gate_count: farm.gate_count + count)
+      end
+      |> Repo.update!()
+
+    {:ok, _farm} = FarmStore.refresh(owner)
+
+    granted = if item == "fence", do: updated.fence_count, else: updated.gate_count
+    json(conn, %{ok: true, count: granted})
   end
 
   @doc "Forces every pending catalyst to resolve, for deterministic e2e tests."

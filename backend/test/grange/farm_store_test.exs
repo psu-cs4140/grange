@@ -11,21 +11,21 @@ defmodule Grange.FarmStoreTest do
     :ok
   end
 
-  test "ensure/1 creates a farm once" do
+  test "ensure/1 creates a farm once with an empty starter supply" do
     refute FarmStore.has_farm?("Alice")
 
-    view = full_farm("Alice")
+    view = FarmStore.ensure("Alice")
     assert view.owner == "Alice"
     assert view.tiles == []
     assert view.barn == %{}
     assert view.tomatoes == 0
     assert view.fences == []
-    assert view.fence_count == 20
+    assert view.fence_count == 0
     assert view.gates == []
-    assert view.gate_count == 2
+    assert view.gate_count == 0
     assert FarmStore.has_farm?("Alice")
     # The world clock advances between reads, so compare everything but time.
-    assert Map.drop(full_farm("Alice"), [:time, :cycle_time_ms, :day_phase]) ==
+    assert Map.drop(FarmStore.ensure("Alice"), [:time, :cycle_time_ms, :day_phase]) ==
              Map.drop(view, [:time, :cycle_time_ms, :day_phase])
   end
 

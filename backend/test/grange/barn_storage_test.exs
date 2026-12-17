@@ -154,6 +154,9 @@ defmodule Grange.BarnStorageTest do
     test "a deposited fence spends the farm's supply" do
       FarmStore.ensure("Alice")
 
+      farm = Repo.get!(FarmRecord, "Alice")
+      Repo.update!(Ecto.Changeset.change(farm, fence_count: 20))
+
       assert {:ok, view} = action("deposit", "fence", 2)
       assert view.fence_count == 18
       assert view.storage == %{"fence" => 2}

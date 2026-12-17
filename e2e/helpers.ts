@@ -42,6 +42,11 @@ export {
 } from "./support/farm";
 export { emoteList, waitForEmote } from "./support/emotes";
 export {
+	grantDevItem,
+	hotbarSlot,
+	selectHotbarItem,
+} from "./support/inventory";
+export {
 	enterMarketplace,
 	expectArea,
 	holdKeys,

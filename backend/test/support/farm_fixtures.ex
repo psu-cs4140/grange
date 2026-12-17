@@ -18,10 +18,12 @@ defmodule Grange.FarmFixtures do
   Creates `owner`'s farm with every land parcel unlocked.
 
   Land level 4 unlocks the full action grid, which most tile tests assume.
+  Tests that predate the empty starter supply still receive the legacy fence
+  and gate stock so they can exercise placement without buying first.
   """
   @spec full_farm(String.t()) :: map()
   def full_farm(owner) do
-    set_farm!(owner, land_level: 4, has_train: true)
+    set_farm!(owner, land_level: 4, has_train: true, fence_count: 20, gate_count: 2)
     FarmStore.view(owner)
   end
 

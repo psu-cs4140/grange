@@ -41,12 +41,12 @@ defmodule Grange.HardwareTest do
     user = user("Builder")
 
     assert {:ok, result} = Hardware.buy(user, "fence", 3)
-    assert result.count == 23
-    assert FarmStore.view("Builder").fence_count == 23
+    assert result.count == 3
+    assert FarmStore.view("Builder").fence_count == 3
 
     assert {:ok, result} = Hardware.buy(user, "gate", 2)
-    assert result.count == 4
-    assert FarmStore.view("Builder").gate_count == 4
+    assert result.count == 2
+    assert FarmStore.view("Builder").gate_count == 2
   end
 
   test "building materials are priced and added to the item ledger" do

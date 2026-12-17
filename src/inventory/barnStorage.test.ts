@@ -110,7 +110,13 @@ describe("targeted drops in inventory and barn", () => {
 		});
 		// Subsequent adds without a preferred target fall back to normal placement.
 		store.addItem("wheat", 2);
-		expect(useInventoryStore.getState().hotbar[7]).toEqual({
+		const wheatSlot = useInventoryStore
+			.getState()
+			.hotbar.findIndex((slot: { itemId: string | null }) => slot.itemId === "wheat");
+		// The starter kit no longer fills every early hotbar slot, so assert the
+		// item landed in the hotbar rather than pinning a fixed index.
+		expect(wheatSlot).toBeGreaterThanOrEqual(0);
+		expect(useInventoryStore.getState().hotbar[wheatSlot]).toEqual({
 			itemId: "wheat",
 			count: 2,
 		});

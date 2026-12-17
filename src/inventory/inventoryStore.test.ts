@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { countItem, useInventoryStore } from "./inventoryStore";
+import type { InventorySlot } from "./inventoryStore";
 import { ITEMS } from "./items";
 
 beforeEach(() => {
@@ -19,7 +20,7 @@ describe("inventory slots", () => {
 		expect(useInventoryStore.getState().grid[0]).toEqual({ itemId: null, count: 0 });
 		expect(useInventoryStore.getState().hotbar.some((slot) => slot.itemId === "pig")).toBe(false);
 	});
-	it("starts with tools and a small seed pouch, no crops", () => {
+	it("starts with only the five starter items and no crops", () => {
 		const { hotbar, grid } = useInventoryStore.getState();
 		expect(hotbar).toHaveLength(10);
 		expect(grid).toHaveLength(24);
@@ -27,13 +28,17 @@ describe("inventory slots", () => {
 		expect(hotbar[1]).toMatchObject({ itemId: "seed-bag", count: 10 });
 		expect(hotbar[2]).toMatchObject({ itemId: "watering-can", count: 1 });
 		expect(hotbar[3]).toMatchObject({ itemId: "scythe", count: 1 });
+		expect(hotbar[6]).toMatchObject({ itemId: "shovel", count: 1 });
 		expect(countItem(useInventoryStore.getState(), "seed-bag")).toBe(10);
 		expect(countItem(useInventoryStore.getState(), "tomato")).toBe(0);
 		expect(grid.every((slot) => slot.itemId === null)).toBe(true);
-		expect(hotbar[4]).toMatchObject({ itemId: "gate", count: 2 });
-		expect(hotbar[5]).toMatchObject({ itemId: "fence", count: 20 });
-		expect(hotbar[6]).toMatchObject({ itemId: "shovel", count: 1 });
-		expect(hotbar[7]).toEqual({ itemId: null, count: 0 });
+		// A fresh account gets no fences, gates or fishing rods.
+		expect(hotbar[4].itemId).toBeNull();
+		expect(hotbar[5].itemId).toBeNull();
+		expect(hotbar.filter((slot: InventorySlot) => slot.itemId !== null)).toHaveLength(5);
+		expect(countItem(useInventoryStore.getState(), "fence")).toBe(0);
+		expect(countItem(useInventoryStore.getState(), "gate")).toBe(0);
+		expect(countItem(useInventoryStore.getState(), "bamboo")).toBe(0);
 		expect(useInventoryStore.getState().inventoryHydrated).toBe(false);
 	});
 
@@ -60,6 +65,9 @@ describe("inventory slots", () => {
 
 	it("removes a depleted fence or gate stack from the hotbar", () => {
 		const store = useInventoryStore.getState();
+		// Fences and gates are no longer starter kit; grant them to cover depletion.
+		store.addItem("fence", 20, { area: "hotbar", index: 5 });
+		store.addItem("gate", 2, { area: "hotbar", index: 4 });
 		store.selectHotbar(5);
 		store.setItemCount("fence", 0);
 		expect(useInventoryStore.getState().hotbar[5]?.itemId).toBeNull();
@@ -85,6 +93,7 @@ describe("inventory slots", () => {
 
 	it("clears every fence stack when the supply is exhausted", () => {
 		const store = useInventoryStore.getState();
+		store.addItem("fence", 20, { area: "hotbar", index: 5 });
 		store.splitHalf({ area: "hotbar", index: 5 }, { area: "grid", index: 0 });
 		expect(countItem(useInventoryStore.getState(), "fence")).toBe(20);
 
@@ -98,6 +107,7 @@ describe("inventory slots", () => {
 
 	it("keeps split fence stacks when the server total is unchanged", () => {
 		const store = useInventoryStore.getState();
+		store.addItem("fence", 20, { area: "hotbar", index: 5 });
 		store.splitHalf({ area: "hotbar", index: 5 }, { area: "grid", index: 0 });
 		store.setItemCount("fence", 20);
 

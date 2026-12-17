@@ -4,10 +4,13 @@ import {
 	clickFarmTile,
 	clickWorld,
 	farmTilePosition,
+	grantDevItem,
+	hotbarSlot,
 	hoverFarmTile,
 	movePlayerIntoReach,
 	movePlayerNear,
 	registerFast,
+	selectHotbarItem,
 	tapFarmTile,
 	uniqueName,
 	unlockTrain,
@@ -123,22 +126,17 @@ test("a fence leaves its neighboring tile farmable and returns to inventory when
 	await registerFast(page, uniqueName("Sprout"));
 	await expect(page).toHaveURL(/\/world$/);
 	await expect(page.getByTestId("notification-feed")).toBeVisible();
+	await grantDevItem(page, "fence", 20);
 
-	await page.keyboard.press("6");
+	await selectHotbarItem(page, "fence");
 	await clickFarmTile(page, 7, 5);
-	await expect(page.getByTestId("slot-hotbar-5")).toHaveAttribute(
-		"data-count",
-		"19",
-	);
-	await page.keyboard.press("1");
+	await expect(hotbarSlot(page, "fence")).toHaveAttribute("data-count", "19");
+	await selectHotbarItem(page, "hoe");
 	await clickFarmTile(page, 7, 5);
 	await expect(page.getByTestId("farm-tile")).toContainText("(7, 5): tilled");
-	await page.keyboard.press("7");
+	await selectHotbarItem(page, "shovel");
 	await clickFarmTile(page, 7, 5);
-	await expect(page.getByTestId("slot-hotbar-5")).toHaveAttribute(
-		"data-count",
-		"20",
-	);
+	await expect(hotbarSlot(page, "fence")).toHaveAttribute("data-count", "20");
 	await expect(page.getByTestId("farm-tile")).toContainText("(7, 5): tilled");
 });
 
@@ -148,46 +146,45 @@ test("a gate places, opens with E, and returns to inventory when shoveled", asyn
 	await registerFast(page, uniqueName("Gater"));
 	await expect(page).toHaveURL(/\/world$/);
 	await expect(page.getByTestId("notification-feed")).toBeVisible();
+	await grantDevItem(page, "gate", 2);
 
-	await page.keyboard.press("5");
+	await selectHotbarItem(page, "gate");
 	// Gates snap to tile corners. Pick (9, 9), 44px from the player spawn,
 	// instead of a tile center that may round to a farther corner.
 	const gatePoint = { x: 9 * TILE_SIZE + 4, y: 9 * TILE_SIZE + 4 };
 	await clickWorld(page, gatePoint.x, gatePoint.y);
-	await expect(page.getByTestId("slot-hotbar-4")).toHaveAttribute(
-		"data-count",
-		"1",
-	);
+	await expect(hotbarSlot(page, "gate")).toHaveAttribute("data-count", "1");
 
 	// The player spawns within reach of this corner, so its prompt appears at once.
 	await expect(page.getByTestId("travel-prompt")).toContainText("open gate");
 	await page.keyboard.press("e");
 	await expect(page.getByTestId("travel-prompt")).toContainText("close gate");
 
-	await page.keyboard.press("7");
+	await selectHotbarItem(page, "shovel");
 	await clickWorld(page, gatePoint.x, gatePoint.y);
-	await expect(page.getByTestId("slot-hotbar-4")).toHaveAttribute(
-		"data-count",
-		"2",
-	);
+	await expect(hotbarSlot(page, "gate")).toHaveAttribute("data-count", "2");
 });
 
 test("the last gate leaves the hotbar instead of a zero-count phantom", async ({
 	page,
 }) => {
 	await registerFast(page, uniqueName("GateOut"));
-	const gateSlot = page.getByTestId("hotbar").getByTestId("slot-hotbar-4");
-	await expect(gateSlot).toHaveAttribute("data-count", "2");
+	await grantDevItem(page, "gate", 2);
+	const gateSlot = hotbarSlot(page, "gate");
+	const gateTestId = await gateSlot.getAttribute("data-testid");
+	expect(gateTestId).toBeTruthy();
+	const slot = page.getByTestId(gateTestId ?? "");
+	await expect(slot).toHaveAttribute("data-count", "2");
 
-	await page.keyboard.press("5");
+	await selectHotbarItem(page, "gate");
 	await clickWorld(page, 9 * TILE_SIZE + 4, 9 * TILE_SIZE + 4);
-	await expect(gateSlot).toHaveAttribute("data-count", "1");
+	await expect(slot).toHaveAttribute("data-count", "1");
 
 	// The second and last gate empties the stack: an icon with no count would
 	// read as "one gate left" and then refuse placement.
 	await clickWorld(page, 8 * TILE_SIZE + 4, 9 * TILE_SIZE + 4);
-	await expect(gateSlot).toHaveAttribute("data-count", "0");
-	await expect(gateSlot).toHaveAttribute("data-item", "");
+	await expect(slot).toHaveAttribute("data-count", "0");
+	await expect(slot).toHaveAttribute("data-item", "");
 });
 
 test("a fence reaches the southern world border under the HUD", async ({
@@ -201,25 +198,25 @@ test("a fence reaches the southern world border under the HUD", async ({
 	for (let level = 1; level <= 5; level += 1) {
 		await page.request.post("/api/land/buy", { data: {} });
 	}
+	await grantDevItem(page, "fence", 20);
 	await page.reload();
 	await waitForWorld(page);
 
 	// Stand on the shore near the middle of the map. The (12, 10) post is the
 	// world border, and its click point falls under the bottom-center HUD.
 	await movePlayerNear(page, 800, 660, 24, { reach: 24, timeout: 30_000 });
-	await page.keyboard.press("6");
+	await selectHotbarItem(page, "fence");
 	await clickWorld(page, 12 * TILE_SIZE, 10 * TILE_SIZE);
-	await expect(
-		page.getByTestId("hotbar").getByTestId("slot-hotbar-5"),
-	).toHaveAttribute("data-count", "19");
+	await expect(hotbarSlot(page, "fence")).toHaveAttribute("data-count", "19");
 });
 
 test("fence placement previews on hold and commits only on a valid release", async ({
 	page,
 }) => {
 	await registerFast(page, uniqueName("FencePreview"));
-	await page.keyboard.press("6");
-	const slot = page.getByTestId("slot-hotbar-5");
+	await grantDevItem(page, "fence", 20);
+	await selectHotbarItem(page, "fence");
+	const slot = hotbarSlot(page, "fence");
 	const point = await farmTilePosition(page, 7, 5);
 	await page.mouse.move(point.x, point.y);
 	await page.mouse.down();
@@ -330,12 +327,10 @@ test("a visitor sees another farm read-only but can toggle its gates", async ({
 	const owner = uniqueName("Owner");
 	await registerFast(page, owner);
 	await unlockTrain(page);
-	await page.keyboard.press("5");
+	await grantDevItem(page, "gate", 2);
+	await selectHotbarItem(page, "gate");
 	await clickFarmTile(page, 8, 8);
-	await expect(page.getByTestId("slot-hotbar-4")).toHaveAttribute(
-		"data-count",
-		"1",
-	);
+	await expect(hotbarSlot(page, "gate")).toHaveAttribute("data-count", "1");
 
 	// Farms start private, so open this one before signing out.
 	await walkUntilPrompt(page, ["a", "w"], "enter the farmhouse", 20_000);
@@ -361,7 +356,7 @@ test("a visitor sees another farm read-only but can toggle its gates", async ({
 	await expect(page.getByTestId("travel-prompt")).toContainText("close gate");
 
 	// Placement is still owner-only.
-	await page.keyboard.press("6");
+	await selectHotbarItem(page, "hoe");
 	await clickFarmTile(page, 7, 8);
 	await expect(page.getByTestId("notification-feed")).toContainText(
 		"visitor editing off",

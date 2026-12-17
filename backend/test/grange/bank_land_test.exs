@@ -2,7 +2,7 @@ defmodule Grange.BankLandTest do
   @moduledoc false
   use ExUnit.Case, async: false
 
-  alias Grange.{Accounts, Bank, BankInterest, FarmStore, Land, Repo, User}
+  alias Grange.{Accounts, Bank, BankInterest, FarmRecord, FarmStore, Land, Repo, User}
 
   setup do
     Accounts.reset()
@@ -69,6 +69,9 @@ defmodule Grange.BankLandTest do
              FarmStore.action(user.username, %{"kind" => "till", "x" => 25, "y" => 9})
 
     # Fence corners run one tile past the last owned column.
+    farm = Repo.get!(FarmRecord, user.username)
+    Repo.update!(Ecto.Changeset.change(farm, fence_count: 1))
+
     assert {:ok, _} =
              FarmStore.action(user.username, %{"kind" => "place_fence", "x" => 25, "y" => 10})
   end

@@ -13,7 +13,16 @@ defmodule Grange.FarmBootstrap do
   @spec ensure(String.t()) :: :created | :existing
   def ensure(owner) do
     now = DateTime.utc_now()
-    row = %{owner: owner, has_train: false, inserted_at: now, updated_at: now}
+
+    row = %{
+      owner: owner,
+      has_train: false,
+      fence_count: 0,
+      gate_count: 0,
+      inserted_at: now,
+      updated_at: now
+    }
+
     {count, _rows} = Repo.insert_all(FarmRecord, [row], on_conflict: :nothing)
     if count == 1, do: :created, else: :existing
   end

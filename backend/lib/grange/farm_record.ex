@@ -12,8 +12,8 @@ defmodule Grange.FarmRecord do
   @primary_key {:owner, :string, autogenerate: false}
   schema "farms" do
     field(:tomatoes, :integer, default: 0)
-    field(:fence_count, :integer, default: 20)
-    field(:gate_count, :integer, default: 2)
+    field(:fence_count, :integer, default: 0)
+    field(:gate_count, :integer, default: 0)
     field(:storage, :map, default: %{})
     field(:sprinkler_count, :integer, default: 0)
     field(:animal_production, :map, default: %{})
