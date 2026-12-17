@@ -23,6 +23,19 @@ export const FARM_WORLD_HEIGHT =
 	(FARM_WORLD_MAX_ROW - FARM_WORLD_MIN_ROW + 1) * TILE_SIZE;
 
 /**
+ * Scenic terrain runs a little past the owned world on the top edge. The farm
+ * camera needs that headroom so the highest fence row and the farmer's head are
+ * not clipped against the canvas border.
+ */
+export const FARM_SCENIC_MIN_COLUMN = FARM_WORLD_MIN_COLUMN;
+export const FARM_SCENIC_MAX_COLUMN = FARM_WORLD_MAX_COLUMN;
+export const FARM_SCENIC_MIN_ROW = FARM_WORLD_MIN_ROW - 2;
+export const FARM_SCENIC_MAX_ROW = FARM_WORLD_MAX_ROW;
+
+/** How far (world px) the camera may pan above the top owned row. */
+export const FARM_TOP_CAMERA_OVERSCAN = 96;
+
+/**
  * Each purchase expands the farm outward. The final parcel reaches the full
  * world bounds above, so a fully bought farm is walkable and placeable to the
  * edge of the widescreen view.
@@ -35,6 +48,20 @@ export function farmBounds(level: number) {
 		minRow: level >= 4 ? FARM_WORLD_MIN_ROW : level >= 1 ? -2 : 0,
 		maxRow: FARM_WORLD_MAX_ROW,
 	};
+}
+
+/**
+ * The top world pixel the farm camera may show.
+ *
+ * It reaches a little above the top owned row so a fence placed there and the
+ * farmer's head stay on screen, but never above the painted scenic land.
+ */
+export function farmCameraTop(level: number): number {
+	const bounds = farmBounds(level);
+	return Math.max(
+		bounds.minRow * TILE_SIZE - FARM_TOP_CAMERA_OVERSCAN,
+		FARM_SCENIC_MIN_ROW * TILE_SIZE,
+	);
 }
 export function ownsFarmTile(
 	column: number,

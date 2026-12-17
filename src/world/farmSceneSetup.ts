@@ -12,6 +12,7 @@ import type { LandBorderHint } from "./landBorder";
 import {
 	FARM_PLAYER_SPAWN,
 	farmBounds,
+	farmCameraTop,
 	MAP_HEIGHT,
 	MAP_WIDTH,
 	TILE_SIZE,
@@ -94,7 +95,7 @@ export function followFarmPlayer(
 			bounds.minColumn * TILE_SIZE,
 			(bounds.maxColumn + 1) * TILE_SIZE,
 		),
-		cameraAxis(position.y, halfHeight, bounds.minRow * TILE_SIZE, MAP_HEIGHT),
+		cameraAxis(position.y, halfHeight, farmCameraTop(level), MAP_HEIGHT),
 	);
 }
 

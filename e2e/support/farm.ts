@@ -103,7 +103,6 @@ export async function clickFarmTile(
 	column: number,
 	row: number,
 ): Promise<void> {
-	const { x, y } = await farmTilePosition(page, column, row);
 	const targetX = (column + 0.5) * TILE_SIZE;
 	const targetY = (row + 0.5) * TILE_SIZE;
 	const current = await playerPosition(page);
@@ -119,6 +118,10 @@ export async function clickFarmTile(
 		Math.hypot(targetX - current.x, targetY - current.y) <=
 			MAX_INTERACTION_DISTANCE - 16
 	) {
+		// Map world to page after the camera has settled: the farm camera pans
+		// vertically (including above the top border), so a point computed
+		// before a walk can land on the wrong tile.
+		const { x, y } = await farmTilePosition(page, column, row);
 		await page.mouse.click(x, y);
 		return;
 	}
@@ -138,6 +141,7 @@ export async function clickFarmTile(
 		margin,
 		{ reach: margin },
 	);
+	const { x, y } = await farmTilePosition(page, column, row);
 	await page.mouse.click(x, y);
 }
 

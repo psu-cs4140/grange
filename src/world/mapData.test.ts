@@ -4,11 +4,14 @@ import {
 	FARM_TRAIN_CART_SPLIT,
 	FARM_TRAIN_ENGINE_STOP,
 	FARM_TRAIN_STOP,
+	FARM_SCENIC_MIN_ROW,
+	FARM_TOP_CAMERA_OVERSCAN,
 	FARM_WORLD_MAX_COLUMN,
 	FARM_WORLD_MAX_ROW,
 	FARM_WORLD_MIN_COLUMN,
 	FARM_WORLD_MIN_ROW,
 	farmBounds,
+	farmCameraTop,
 	isNearFarmTrain,
 	isNearFarmTrainCart,
 	isNearFarmTrainEngine,
@@ -103,6 +106,16 @@ describe("farm map data", () => {
 		expect(ownsFarmTile(FARM_WORLD_MAX_COLUMN + 1, 0, 5)).toBe(false);
 		expect(ownsFarmTile(0, 10, 5)).toBe(false);
 		expect(LAND_PRICES).toHaveLength(5);
+	});
+
+	it("shows scenic headroom above the top owned row", () => {
+		expect(FARM_SCENIC_MIN_ROW).toBeLessThan(FARM_WORLD_MIN_ROW);
+		// The camera reaches above the top border but never past the scenery.
+		expect(farmCameraTop(0)).toBe(-FARM_TOP_CAMERA_OVERSCAN);
+		expect(farmCameraTop(5)).toBe(
+			FARM_WORLD_MIN_ROW * TILE_SIZE - FARM_TOP_CAMERA_OVERSCAN,
+		);
+		expect(farmCameraTop(5)).toBeGreaterThan(FARM_SCENIC_MIN_ROW * TILE_SIZE);
 	});
 
 	it("keeps props within the map", () => {

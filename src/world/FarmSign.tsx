@@ -3,6 +3,7 @@ import {
 	type RefObject,
 	useCallback,
 	useEffect,
+	useLayoutEffect,
 	useRef,
 	useState,
 } from "react";
@@ -45,9 +46,23 @@ export function FarmSign({ owner, text, editable, onClose }: FarmSignProps) {
 	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 
-	useEffect(() => {
+	// Show the modal before paint so its textarea owns focus immediately; a
+	// passive effect leaves a window where Escape hits the page and toggles
+	// the pause menu instead of closing this dialog.
+	useLayoutEffect(() => {
 		dialog.current?.showModal();
 	}, []);
+
+	useLayoutEffect(() => {
+		function onKeyDown(event: KeyboardEvent) {
+			if (event.key !== "Escape" && event.code !== "Escape") return;
+			event.preventDefault();
+			event.stopImmediatePropagation();
+			if (!saving) onClose();
+		}
+		window.addEventListener("keydown", onKeyDown, true);
+		return () => window.removeEventListener("keydown", onKeyDown, true);
+	}, [saving, onClose]);
 
 	function save(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();

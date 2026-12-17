@@ -73,6 +73,12 @@ defmodule Grange.BankLandTest do
              FarmStore.action(user.username, %{"kind" => "place_fence", "x" => 25, "y" => 10})
   end
 
+  test "the dev shortcut unlocks every parcel without charging the wallet", %{user: user} do
+    assert {:ok, %{land_level: 5}} = Land.unlock_all(user.username)
+    assert FarmStore.view(user.username).land_level == 5
+    assert Accounts.find_by_id(user.id).balance == 100
+  end
+
   test "one farm cannot buy land for another", %{user: user} do
     FarmStore.ensure("Other")
     assert {:error, "not your farm"} = Land.buy(user.id, "Other")

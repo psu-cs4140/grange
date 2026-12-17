@@ -70,6 +70,27 @@ defmodule Grange.Land do
     end
   end
 
+  @doc """
+  Grants every parcel without charging the wallet.
+
+  Used only by the dev-only `/api/dev/land` shortcut so local play and e2e can
+  exercise the far edges of the farm without buying each parcel by hand.
+  """
+  @spec unlock_all(String.t()) :: {:ok, map()} | {:error, String.t()}
+  def unlock_all(owner) do
+    case Repo.get(FarmRecord, owner) do
+      nil ->
+        {:error, "farm not found"}
+
+      farm ->
+        farm
+        |> Ecto.Changeset.change(land_level: length(@prices))
+        |> Repo.update!()
+
+        FarmStore.refresh(owner)
+    end
+  end
+
   defp purchase(user_id, owner) do
     user = Repo.get(User, user_id) || Repo.rollback("unknown user")
     farm = Repo.get(FarmRecord, owner) || Repo.rollback("farm not found")

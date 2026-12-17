@@ -1,14 +1,15 @@
 import * as ex from "excalibur";
 import { isNightNow, useGameStore } from "../store";
+import { TERRAIN_DEPTH } from "./depth";
 import { freezeFarmPlayer } from "./farmSceneSetup";
 import type { InputManager } from "./InputManager";
 import { ensureSceneResources } from "./worldAssets";
 import {
 	BRIDGE_COLUMN,
-	FARM_WORLD_MAX_COLUMN,
-	FARM_WORLD_MAX_ROW,
-	FARM_WORLD_MIN_COLUMN,
-	FARM_WORLD_MIN_ROW,
+	FARM_SCENIC_MAX_COLUMN,
+	FARM_SCENIC_MAX_ROW,
+	FARM_SCENIC_MIN_COLUMN,
+	FARM_SCENIC_MIN_ROW,
 	farmBounds,
 	MAP_HEIGHT,
 	terrainAt,
@@ -20,11 +21,17 @@ import { bridgeVerticalImage, terrainFrames, terrainImage } from "./resources";
  * The scenic land is the full farm world. A canvas that fills a wide browser
  * shows it while the camera scrolls; the normal tint marks the part of it the
  * player has bought.
+ *
+ * `FARM_SCENIC_MIN_ROW` sits above the owned border so the camera has headroom
+ * to show the top fence row and the farmer's full sprite instead of clipping
+ * them against the canvas edge.
  */
-export const FARM_SCENIC_MIN_COLUMN = FARM_WORLD_MIN_COLUMN;
-export const FARM_SCENIC_MAX_COLUMN = FARM_WORLD_MAX_COLUMN;
-export const FARM_SCENIC_MIN_ROW = FARM_WORLD_MIN_ROW;
-export const FARM_SCENIC_MAX_ROW = FARM_WORLD_MAX_ROW;
+export {
+	FARM_SCENIC_MAX_COLUMN,
+	FARM_SCENIC_MAX_ROW,
+	FARM_SCENIC_MIN_COLUMN,
+	FARM_SCENIC_MIN_ROW,
+};
 
 /** Wild land outside the owned plot is dimmed so the boundary still reads. */
 const WILD_TINT = ex.Color.fromHex("#b4bfa2");
@@ -56,6 +63,8 @@ export function buildTerrain(level = 0): FarmTerrain {
 		rows: FARM_SCENIC_MAX_ROW - FARM_SCENIC_MIN_ROW + 1,
 		renderFromTopOfGraphic: true,
 	});
+	// Keep the ground behind every world actor, including negative-row farmers.
+	tileMap.z = TERRAIN_DEPTH;
 	paintFarmTerrain(tileMap, sheet, level);
 	return { sheet, tileMap };
 }

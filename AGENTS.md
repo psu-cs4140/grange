@@ -289,6 +289,8 @@ auth is the `_grange_key` cookie; the socket uses the token instead.
 | POST | `/api/dev/admin` | cookie | Dev/test only; promotes the signed-in account to admin |
 | POST | `/api/dev/item` | cookie | Dev/test only; grants catalyst items to the signed-in player |
 | POST | `/api/dev/dawn` | cookie | Dev/test only; forces pending catalysts to resolve |
+| POST | `/api/dev/train` | cookie | Dev/test only; unlocks the signed-in player's train |
+| POST | `/api/dev/land` | cookie | Dev/test only; unlocks all five parcels without charging the wallet |
 
 Unmatched `/api/*` routes return JSON 404 before the SPA fallback. Every other
 path serves the built `index.html`.
@@ -952,6 +954,12 @@ full `farmUpdate`. The lobby join reply carries the signed-in player's
   props leave open ground.
 - Fences/gates use map coordinates with `x in -6..25` and `y in -4..10`, clipped
   by the current land bounds; rows 10–11 are the river/shore.
+- Scenic terrain runs two rows above the owned world (`FARM_SCENIC_MIN_ROW = -6`)
+  and `farmCameraTop(level)` lets the camera pan `FARM_TOP_CAMERA_OVERSCAN`
+  (96px) above the top owned row, so the highest fence posts and the farmer's
+  head are not clipped by the canvas edge. The farm tile map uses
+  `TERRAIN_DEPTH` (-1000), because negative rows give walkers negative
+  `depthForY`; a tile map at z 0 would draw over them and make them disappear.
 - `FIELD_GRID` / `worldToFieldTile()` / `fieldTileToWorld()` exist but the live
   action path uses `Math.floor(worldX / TILE_SIZE)` directly. Do not assume
   actions are field-relative.

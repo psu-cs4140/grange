@@ -8,7 +8,7 @@ defmodule GrangeWeb.DevController do
 
   use Phoenix.Controller, formats: [:json]
 
-  alias Grange.{Accounts, Barn, Crops, FarmStore, NpcQuest, PlayerItems}
+  alias Grange.{Accounts, Barn, Crops, FarmStore, Land, NpcQuest, PlayerItems}
 
   @session_key :user_token
 
@@ -181,6 +181,33 @@ defmodule GrangeWeb.DevController do
       {:ok, %{farm: farm, npc: npc}} ->
         GrangeWeb.Endpoint.broadcast("farm:" <> owner, "npcUpdate", %{npc: npc})
         json(conn, %{ok: true, farm: farm, npc: npc})
+
+      {:error, reason} ->
+        conn |> put_status(:bad_request) |> json(%{ok: false, error: reason})
+    end
+  end
+
+  @doc """
+  Unlocks every land parcel on the signed-in player's farm.
+
+  This is the local/e2e shortcut for exercising the full farm border without
+  buying each parcel; it never charges the wallet.
+  """
+  def land(conn, _params) do
+    case Accounts.resolve_token(get_session(conn, @session_key)) do
+      {:ok, user} ->
+        FarmStore.ensure(user.username)
+        unlock_land(conn, user.username)
+
+      :error ->
+        unauthorized(conn)
+    end
+  end
+
+  defp unlock_land(conn, owner) do
+    case Land.unlock_all(owner) do
+      {:ok, farm} ->
+        json(conn, %{ok: true, land_level: farm.land_level})
 
       {:error, reason} ->
         conn |> put_status(:bad_request) |> json(%{ok: false, error: reason})
