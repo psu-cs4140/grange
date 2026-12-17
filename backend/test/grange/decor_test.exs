@@ -46,13 +46,13 @@ defmodule Grange.DecorTest do
     assert result.balance == 70
     assert result.count == 2
     assert result.prop_inventory["daisies"] == 2
-    assert FarmStore.view("Buyer").prop_inventory == %{"daisies" => 2}
+    assert FarmStore.view("Buyer").prop_inventory == %{"daisies" => 2, "greenhouse" => 1}
   end
 
   test "buying without funds is rejected without a write" do
     user = user("Broke", 10)
     assert {:error, "insufficient funds"} = Decor.buy(user, "well", 1)
-    assert FarmStore.view("Broke").prop_inventory == %{}
+    assert FarmStore.view("Broke").prop_inventory == %{"greenhouse" => 1}
   end
 
   test "selling a carried decoration credits the wallet and clears it" do
@@ -62,7 +62,7 @@ defmodule Grange.DecorTest do
     assert {:ok, result} = Decor.sell(user, "bench", 1)
     assert result.balance == 80
     assert result.count == 0
-    assert FarmStore.view("Seller").prop_inventory == %{}
+    assert FarmStore.view("Seller").prop_inventory == %{"greenhouse" => 1}
   end
 
   test "selling more than is carried is rejected" do
@@ -89,7 +89,7 @@ defmodule Grange.DecorTest do
 
     stored = FarmStore.view("Storer")
     assert stored.storage == %{"daisies" => 1}
-    assert stored.prop_inventory == %{}
+    assert stored.prop_inventory == %{"greenhouse" => 1}
 
     assert {:ok, :ok} =
              BarnStorage.action("Storer", %{
@@ -100,20 +100,20 @@ defmodule Grange.DecorTest do
 
     back = FarmStore.view("Storer")
     assert back.storage == %{}
-    assert back.prop_inventory == %{"daisies" => 1}
+    assert back.prop_inventory == %{"daisies" => 1, "greenhouse" => 1}
   end
 
   test "a dug starter decoration shadows its default spot while stored" do
     FarmStore.ensure("Digger")
 
     assert {:ok, view} = FarmStore.prop_action("Digger", %{"kind" => "dig", "index" => 3})
-    assert view.prop_inventory == %{"bench" => 1}
+    assert view.prop_inventory == %{"bench" => 1, "greenhouse" => 1}
 
     assert {:ok, :ok} =
              BarnStorage.action("Digger", %{"kind" => "deposit", "item" => "bench", "count" => 1})
 
     stored = FarmStore.view("Digger")
-    assert stored.prop_inventory == %{}
+    assert stored.prop_inventory == %{"greenhouse" => 1}
     assert stored.storage == %{"bench" => 1}
     assert Enum.find(stored.prop_overrides, &(&1.asset == "bench")).stored
 
@@ -121,7 +121,7 @@ defmodule Grange.DecorTest do
              BarnStorage.action("Digger", %{"kind" => "withdraw", "item" => "bench", "count" => 1})
 
     back = FarmStore.view("Digger")
-    assert back.prop_inventory == %{"bench" => 1}
+    assert back.prop_inventory == %{"bench" => 1, "greenhouse" => 1}
     assert Enum.find(back.prop_overrides, &(&1.asset == "bench")).carried
   end
 

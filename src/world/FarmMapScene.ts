@@ -7,6 +7,7 @@ import { BlockRegistry } from "./blocking";
 import { useComboStore } from "./comboStore";
 import { CropLayer } from "./cropLayer";
 import { FarmBarn } from "./FarmBarn";
+import { FarmGreenhouse } from "./FarmGreenhouse";
 import { FarmPlacements } from "./farmPlacements";
 import { FarmTravel } from "./FarmTravel";
 import { performFarmAction } from "./farmActionRunner";
@@ -75,6 +76,7 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 	private readonly travel: FarmTravel;
 	private readonly riding: HorseRiding;
 	readonly barn: FarmBarn;
+	readonly greenhouse: FarmGreenhouse;
 	private readonly fishing: FarmFishing;
 	private npc?: FarmNpc;
 	private train!: TrainController;
@@ -121,10 +123,9 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 				onRideToMarketplace?.();
 			},
 		);
-		this.riding = new HorseRiding((prompt) =>
-			this.fishing.setRidePrompt(prompt),
-		);
+		this.riding = new HorseRiding((p) => this.fishing.setRidePrompt(p));
 		this.barn = new FarmBarn(isOwner);
+		this.greenhouse = new FarmGreenhouse(isOwner);
 	}
 
 	override onInitialize(engine: ex.Engine): void {
@@ -197,6 +198,7 @@ export class FarmMapScene extends ex.Scene<SceneActivationData> {
 			train: this.train,
 			travel: this.travel,
 			barn: this.barn,
+			greenhouse: this.greenhouse,
 			fishing: this.fishing,
 			riding: this.riding,
 			npc: this.npc,

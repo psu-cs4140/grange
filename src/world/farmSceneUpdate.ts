@@ -7,6 +7,7 @@ import { useGameStore } from "../store";
 import type { AnimalLayer } from "./AnimalLayer";
 import type { BlockRegistry } from "./blocking";
 import type { FarmBarn } from "./FarmBarn";
+import type { FarmGreenhouse } from "./FarmGreenhouse";
 import type { FarmPlacements } from "./farmPlacements";
 import type { FarmTravel } from "./FarmTravel";
 import type { ComboController } from "./farmCombo";
@@ -56,6 +57,7 @@ export interface FarmUpdateRefs {
 	train: TrainController;
 	travel: FarmTravel;
 	barn: FarmBarn;
+	greenhouse: FarmGreenhouse;
 	fishing: FarmFishing;
 	riding: HorseRiding;
 	npc?: FarmNpc;
@@ -160,6 +162,7 @@ export function runFarmPreUpdate(
 		train: refs.train,
 		travel: refs.travel,
 		barn: refs.barn,
+		greenhouse: refs.greenhouse,
 		fishing: refs.fishing,
 		riding: refs.riding,
 		farmProps: refs.farmProps,

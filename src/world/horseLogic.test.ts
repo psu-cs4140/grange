@@ -38,14 +38,19 @@ describe("pickWanderTarget", () => {
 			expect(target.x).toBeLessThanOrEqual(bounds.right);
 			expect(target.y).toBeGreaterThanOrEqual(bounds.top);
 			expect(target.y).toBeLessThanOrEqual(bounds.bottom);
-			expect(Math.hypot(target.x - home.x, target.y - home.y)).toBeLessThanOrEqual(
-				40 + 1e-9,
-			);
+			expect(
+				Math.hypot(target.x - home.x, target.y - home.y),
+			).toBeLessThanOrEqual(40 + 1e-9);
 		}
 	});
 
 	it("clamps targets that would fall outside the bounds", () => {
-		const target = pickWanderTarget({ x: 2, y: 2 }, 100, bounds, seededRandom(1));
+		const target = pickWanderTarget(
+			{ x: 2, y: 2 },
+			100,
+			bounds,
+			seededRandom(1),
+		);
 		expect(target.x).toBeGreaterThanOrEqual(0);
 		expect(target.y).toBeGreaterThanOrEqual(0);
 	});

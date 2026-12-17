@@ -27,6 +27,7 @@ export function farmSceneToolInput(
 		blocks: scene.blocks,
 		farmProps: scene.farmProps,
 		barn: scene.barn,
+		greenhouse: scene.greenhouse,
 		placement: placements.prop,
 		fencePlacement: placements.fence,
 		sprinklerPlacement: placements.sprinkler,

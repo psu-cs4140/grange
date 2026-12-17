@@ -1,5 +1,9 @@
 import * as ex from "excalibur";
-import { frameSourceViews, type HorseFacing, type SourceView } from "./horseLogic";
+import {
+	frameSourceViews,
+	type HorseFacing,
+	type SourceView,
+} from "./horseLogic";
 import { type HorseColor, horseArt } from "./horseResources";
 
 /** Every horse is drawn this many world pixels wide (a little over one tile). */

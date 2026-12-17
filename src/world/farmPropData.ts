@@ -5,6 +5,7 @@ import {
 	type MovablePropKey,
 	props,
 	propTemplate,
+	STARTER_CARRIED_PROPS,
 } from "./mapData";
 
 export interface PlacedFarmProp extends MapProp {
@@ -25,6 +26,11 @@ export function placedFarmProps(
 	const starter = props.flatMap((original, index) => {
 		if (original.asset === "starter-train" && !hasTrain) return [];
 		const change = byIndex.get(index);
+		if (STARTER_CARRIED_PROPS.has(index)) {
+			if (!change || change.asset !== original.asset || change.carried)
+				return [];
+			return [{ ...original, x: change.x, y: change.y, index }];
+		}
 		if (
 			!change ||
 			original.asset === "starter-train" ||

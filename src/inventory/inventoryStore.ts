@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { usePauseStore } from "../pause/pauseStore";
+import { useGreenhouseStore } from "../world/greenhouseStore";
 import { buildAdminInventory } from "./adminInventory";
 import {
 	GRID_SIZE,
@@ -312,6 +313,7 @@ export function isInventoryBlockingInput(): boolean {
 	return (
 		useInventoryStore.getState().inventoryOpen ||
 		useInventoryStore.getState().barnOpen ||
+		useGreenhouseStore.getState().greenhouseOpen ||
 		useInventoryStore.getState().trainCargoOpen ||
 		usePauseStore.getState().paused
 	);

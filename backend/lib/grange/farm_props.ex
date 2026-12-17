@@ -10,7 +10,7 @@ defmodule Grange.FarmProps do
   sold prop never reappears where it started.
   """
   import Ecto.Query
-  alias Grange.{FarmProp, FarmRecord, Land, Repo}
+  alias Grange.{FarmProp, FarmPropLedger, FarmRecord, Land, Repo}
 
   # Stable source indices match the starter prop list in src/world/mapData.ts.
   # The train (12) is intentionally excluded: it anchors market travel.
@@ -30,8 +30,13 @@ defmodule Grange.FarmProps do
     13 => {"daisies", 52},
     14 => {"marigolds", 52},
     15 => {"blue-flowers", 50},
-    16 => {"daisies", 50}
+    16 => {"daisies", 50},
+    17 => {"greenhouse", 260}
   }
+
+  @starter_carried [
+    %{source_index: 17, asset: "greenhouse", x: 0, y: 0, carried: true}
+  ]
 
   # Properties bought from the realtor or the decoration market, with their
   # display widths. The brewery keeps a fixed source index so the realtor grants
@@ -60,11 +65,15 @@ defmodule Grange.FarmProps do
 
   @brewery_index 100
 
-  # Dynamic decoration source indices start here, clear of the fixed starter
-  # props (0-16) and the brewery (100).
-  @purchased_base 1000
-
   def asset(index), do: @assets[index]
+
+  @doc "Ensures starter carried props exist in inventory for this owner."
+  @spec ensure(String.t()) :: :ok
+  def ensure(owner) do
+    rows = Enum.map(@starter_carried, &Map.put(&1, :owner, owner))
+    Repo.insert_all(FarmProp, rows, on_conflict: :nothing)
+    :ok
+  end
 
   @doc "The decoration ids that may be bought, sold, and stored."
   @spec decor_assets() :: [String.t()]
@@ -80,141 +89,19 @@ defmodule Grange.FarmProps do
 
   @doc "Gives the owner a purchased placeable item, carried in their inventory."
   @spec grant(String.t(), String.t()) :: :ok | {:error, String.t()}
-  def grant(owner, "brewery"), do: grant_index(owner, @brewery_index, "brewery")
+  def grant(owner, "brewery"), do: FarmPropLedger.grant_index(owner, @brewery_index, "brewery")
 
   def grant(owner, asset) do
     case Map.fetch(@purchasable_widths, asset) do
-      {:ok, _width} -> purchase(owner, asset, 1)
+      {:ok, _width} -> FarmPropLedger.purchase(owner, asset, 1)
       :error -> {:error, "unknown property"}
     end
   end
 
-  @doc "Adds `count` newly bought carried copies of `asset` to the owner."
-  @spec purchase(String.t(), String.t(), pos_integer()) :: :ok
-  def purchase(owner, asset, count) when is_integer(count) and count > 0 do
-    base = next_index(owner)
-    changes = purchase_rows(owner, asset, base, count)
-    Repo.insert_all(FarmProp, changes, returning: false)
-    :ok
-  end
-
-  defp purchase_rows(owner, asset, base, count) do
-    Enum.map(0..(count - 1), fn offset ->
-      %{
-        owner: owner,
-        source_index: base + offset,
-        asset: asset,
-        x: 0,
-        y: 0,
-        carried: true,
-        stored: false,
-        sold: false
-      }
-    end)
-  end
-
-  defp next_index(owner) do
-    query =
-      from(p in FarmProp,
-        where: p.owner == ^owner and p.source_index >= ^@purchased_base,
-        select: max(p.source_index)
-      )
-
-    (Repo.one(query) || @purchased_base - 1) + 1
-  end
-
-  @doc "Moves `count` carried copies of `asset` into the barn's stored state."
-  @spec store(String.t(), String.t(), pos_integer()) :: :ok | {:error, String.t()}
-  def store(owner, asset, count) when is_integer(count) and count > 0 do
-    case carried_rows(owner, asset, count) do
-      rows when length(rows) == count ->
-        Enum.each(rows, fn prop ->
-          prop
-          |> Ecto.Changeset.change(carried: false, stored: true)
-          |> Repo.update!()
-        end)
-
-        :ok
-
-      _ ->
-        {:error, "not enough #{asset}"}
-    end
-  end
-
-  @doc "Moves `count` stored copies of `asset` back into the inventory."
-  @spec unstow(String.t(), String.t(), pos_integer()) :: :ok | {:error, String.t()}
-  def unstow(owner, asset, count) when is_integer(count) and count > 0 do
-    rows =
-      Repo.all(
-        from(p in FarmProp,
-          where: p.owner == ^owner and p.asset == ^asset and p.stored == true,
-          order_by: p.source_index,
-          limit: ^count
-        )
-      )
-
-    if length(rows) < count do
-      {:error, "not enough #{asset}"}
-    else
-      Enum.each(rows, fn prop ->
-        prop
-        |> Ecto.Changeset.change(carried: true, stored: false)
-        |> Repo.update!()
-      end)
-
-      :ok
-    end
-  end
-
-  @doc "Marks `count` carried copies of `asset` as sold back to the market."
-  @spec remove(String.t(), String.t(), pos_integer()) :: :ok | {:error, String.t()}
-  def remove(owner, asset, count) when is_integer(count) and count > 0 do
-    case carried_rows(owner, asset, count) do
-      rows when length(rows) == count ->
-        Enum.each(rows, fn prop ->
-          prop
-          |> Ecto.Changeset.change(carried: false, sold: true)
-          |> Repo.update!()
-        end)
-
-        :ok
-
-      _ ->
-        {:error, "not enough #{asset}"}
-    end
-  end
-
-  defp carried_rows(owner, asset, count) do
-    Repo.all(
-      from(p in FarmProp,
-        where: p.owner == ^owner and p.asset == ^asset and p.carried == true,
-        order_by: p.source_index,
-        limit: ^count
-      )
-    )
-  end
-
-  defp grant_index(owner, index, asset) do
-    case Repo.one(from(p in FarmProp, where: p.owner == ^owner and p.source_index == ^index)) do
-      nil ->
-        Repo.insert!(%FarmProp{
-          owner: owner,
-          source_index: index,
-          asset: asset,
-          x: 0,
-          y: 0,
-          carried: true
-        })
-
-        :ok
-
-      %{carried: true} ->
-        :ok
-
-      _placed ->
-        {:error, "property is already placed"}
-    end
-  end
+  defdelegate purchase(owner, asset, count), to: FarmPropLedger
+  defdelegate store(owner, asset, count), to: FarmPropLedger
+  defdelegate unstow(owner, asset, count), to: FarmPropLedger
+  defdelegate remove(owner, asset, count), to: FarmPropLedger
 
   def overrides(owner) do
     Repo.all(from(p in FarmProp, where: p.owner == ^owner, order_by: p.source_index))
@@ -238,8 +125,20 @@ defmodule Grange.FarmProps do
 
   def dig(owner, index) when is_integer(index) do
     case @assets[index] do
-      nil -> dig_purchased(owner, index)
-      {asset, _width} -> dig_known(owner, index, asset)
+      nil ->
+        dig_purchased(owner, index)
+
+      {"greenhouse", _width} ->
+        farm = Repo.get(FarmRecord, owner)
+
+        if farm && not Grange.FarmGreenhouse.empty?(farm) do
+          {:error, "empty the greenhouse before moving it"}
+        else
+          dig_known(owner, index, "greenhouse")
+        end
+
+      {asset, _width} ->
+        dig_known(owner, index, asset)
     end
   end
 
