@@ -31,6 +31,10 @@ test("the hardware stall opens a market window and sells sprinklers", async ({
 	await expect(page.getByTestId("market-owned-hoe")).toContainText("1");
 	await expect(page.getByTestId("market-action-hoe")).toBeDisabled();
 
+	// Rod upgrades now live beside the tools at the hardware store.
+	await page.getByTestId("market-subtab-rods").click();
+	await expect(page.getByTestId("market-item-fiberglass")).toBeVisible();
+
 	// Building tab: fences and gates restock the farm supply.
 	await page.getByTestId("market-subtab-build").click();
 	await expect(

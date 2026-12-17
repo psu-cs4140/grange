@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { DrinkStall } from "./DrinkStall";
 import { GenericCategoryGrid, ProduceCard } from "./MarketCards";
 import type { MarketItemControl } from "./MarketWindow";
 import { PRODUCE_SECONDARY_TABS, PRODUCE_STALL_ITEMS } from "./marketCatalog";
@@ -15,8 +16,8 @@ interface ProduceStallProps {
 const PRODUCE_TABS: MarketCategoryId[] = ["sell", ...PRODUCE_SECONDARY_TABS];
 
 /**
- * The Produce Stall: a 3x2 grid of barn crops to sell, with the simpler
- * fish/rods/tools/train tabs kept alongside until each gets its own shop.
+ * The Produce Stall: a 3x2 grid of barn crops to sell, plus tabs for bottled
+ * drinks, animal products, and fish.
  */
 export function ProduceStall({ controls }: ProduceStallProps) {
 	const [tab, setTab] = useState<MarketCategoryId>("sell");
@@ -59,6 +60,8 @@ export function ProduceStall({ controls }: ProduceStallProps) {
 						))}
 					</div>
 				</>
+			) : tab === "drinks" ? (
+				<DrinkStall controls={controls} />
 			) : (
 				<GenericCategoryGrid categoryId={tab} controls={controls} />
 			)}

@@ -5,13 +5,8 @@ import {
 } from "../../shared/train";
 import { CROPS, STANDARD_CROPS } from "../../shared/crops";
 import { FISH, FISH_ORDER, RODS, ROD_ORDER } from "./fishingData";
-import {
-	clampQuantity,
-	MARKET_CATEGORIES,
-	MARKET_ITEMS,
-	MARKETS,
-	maxSeedPurchase,
-} from "./marketData";
+import { MARKET_CATEGORIES, MARKET_ITEMS, MARKETS } from "./marketData";
+import { clampQuantity, maxSeedPurchase } from "./marketMath";
 
 describe("market definitions", () => {
 	it("gives the seed market a seeds tab", () => {
@@ -19,13 +14,12 @@ describe("market definitions", () => {
 		expect(MARKETS.seed.defaultCategory).toBe("seeds");
 	});
 
-	it("gives the produce market sell, animal products, fish, rods, and tools tabs", () => {
+	it("gives the produce market sell, drinks, animal products, and fish tabs", () => {
 		expect(MARKETS.produce.categories).toEqual([
 			"sell",
+			"drinks",
 			"animal-products",
 			"fish",
-			"rods",
-			"tools",
 		]);
 		expect(MARKETS.produce.defaultCategory).toBe("sell");
 	});
@@ -86,7 +80,30 @@ describe("market definitions", () => {
 		}
 	});
 
-	it("offers every rod as a one-off purchase, capped at 10,000", () => {
+	it("sells every brewery drink in its own Drinks category", () => {
+		expect(MARKET_CATEGORIES.drinks.items).toEqual([
+			"beer",
+			"tomato_juice",
+			"lettuce_juice",
+		]);
+		for (const id of ["beer", "tomato_juice", "lettuce_juice"] as const) {
+			const item = MARKET_ITEMS[id];
+			expect(item.kind).toBe("sell");
+			expect(item.price).toBeGreaterThan(0);
+			expect(item.quantity).toBe(1);
+			expect(item.icon).toBe(`/assets/items/${id.replace(/_/g, "-")}.png`);
+		}
+		// Brewing ten crops must be worth more than selling the crops raw.
+		expect(MARKET_ITEMS.beer.price).toBeGreaterThan(CROPS.wheat.sellValue * 10);
+		expect(MARKET_ITEMS.tomato_juice.price).toBeGreaterThan(
+			CROPS.tomato.sellValue * 10,
+		);
+		expect(MARKET_ITEMS.lettuce_juice.price).toBeGreaterThan(
+			CROPS.lettuce.sellValue * 10,
+		);
+	});
+
+	it("offers every rod in the hardware store as a one-off purchase, capped at 10,000", () => {
 		expect(MARKET_CATEGORIES.rods.items).toEqual([...ROD_ORDER]);
 		for (const id of ROD_ORDER) {
 			const item = MARKET_ITEMS[id];
@@ -101,6 +118,7 @@ describe("market definitions", () => {
 		expect(MARKETS.hardware.categories).toEqual([
 			"materials",
 			"equipment",
+			"rods",
 			"build",
 			"supplies",
 			"decor",

@@ -54,8 +54,8 @@ Grange is a peaceful farming game with a hub world:
 - Buy wood planks, stone, and nails at the hardware store; they stack in the
   account inventory.
 - Visit the realtor on the marketplace to build a brewery from those materials.
-- Place the brewery and load crops to brew drinks and potions, one every
-  30 seconds.
+- Place the brewery and load crops to brew drinks and potions; sell the drinks
+  from the produce market's Drinks tab.
 - Take the train between your farm, the marketplace, and the casino.
 - Casino games (blackjack, poker, roulette, slots) spend and return
   Grangecoin.
@@ -1306,8 +1306,12 @@ the unbrewed crops. Recipes:
 Each finished item also has a **2% chance** to add a bonus `luck_potion` to the
 barn (`Brewing.luck_bonus?/1`). `FarmTick` calls `Brewing.finish_due/1`; outputs
 land in the barn and `barnSync` mirrors drinks and potions into the inventory.
-Brewery actions are owner-only channel events. Potions are drunk from the
-inventory (right-click or click the world) through `usePotion`.
+The produce market's **Drinks** tab sells beer, tomato juice, and lettuce juice
+through the same `sellProduce` event as crops (beer 100 GC, tomato juice 250 GC,
+lettuce juice 200 GC); potions cannot be sold yet. Rod upgrades live in the
+hardware store's **Rods** tab, beside the tools. Brewery actions are owner-only
+channel events. Potions are drunk from the inventory (right-click or click the
+world) through `usePotion`.
 
 ### 8.13 Barn storage
 
@@ -1976,11 +1980,11 @@ Before finishing a change, verify:
 These are current realities, not necessarily desired behavior. Do not “fix”
 them silently as part of an unrelated change; mention them in the PR.
 
-- Settings, whitelist management, and some market tabs (`tools`, `train`) are
-  stubs.
-- Brewery outputs (`beer`, `tomato_juice`, `lettuce_juice`, and the four
-  potions) have no market listing yet. Drinks can be owned but not sold;
-  potions are consumable but cannot be sold.
+- Settings and whitelist management are stubs.
+- Brewery drinks (`beer`, `tomato_juice`, `lettuce_juice`) sell at the produce
+  market's Drinks tab, but the four potions (`luck_potion`, `growth_potion`,
+  `speed_potion`, `capital_gain_potion`) have no market listing and cannot be
+  sold.
 - Sun-Burst Tomato's extra 10% bonus seed is declared in the registry, but
   standard harvests no longer roll any rare/bonus seeds. Only a Luck Potion's
   `HarvestLuck` roll can find a rare seed.

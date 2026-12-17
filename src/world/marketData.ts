@@ -1,6 +1,8 @@
 import { CROPS, type CropId } from "../../shared/crops";
 import type { TrainUpgradeId } from "../../shared/train";
+import type { BrewItemId } from "../inventory/brewItems";
 import { ITEMS, type ItemId } from "../inventory/items";
+import { DRINK_MARKET_ITEMS } from "./drinkMarketData";
 import {
 	FISH,
 	FISH_ORDER,
@@ -19,10 +21,10 @@ export type MarketId = "seed" | "produce" | "hardware" | "train-depot" | "butche
 /** A buy/sell tab shown inside a market window. */
 export type MarketCategoryId =
 	| "seeds"
-	| "tools"
 	| "train"
 	| "animal-products"
 	| "sell"
+	| "drinks"
 	| "fish"
 	| "rods"
 	| "supplies"
@@ -62,6 +64,7 @@ export type MarketItemId =
 	| LivestockProductId
 	| FishId
 	| RodId
+	| BrewItemId
 	| TrainUpgradeId;
 
 export interface MarketItem {
@@ -180,6 +183,7 @@ export const MARKET_ITEMS = {
 	shovel: toolItem("shovel", "🧹", 40, "Dig up fences and objects."),
 	fence: toolItem("fence", "🪵", 5, "Click grass to place a fence post."),
 	gate: toolItem("gate", "🚪", 25, "Click grass to place a gate."),
+	...DRINK_MARKET_ITEMS,
 	...TRAIN_MARKET_ITEMS,
 	"wood-plank": toolItem("wood-plank", "🪵", 20, "Sawn timber for building projects."),
 	stone: toolItem("stone", "🪨", 15, "Rough stone for foundations."),
@@ -188,109 +192,8 @@ export const MARKET_ITEMS = {
 	...Object.fromEntries(ROD_ORDER.map((id) => [id, rodItem(id)])),
 } as Record<MarketItemId, MarketItem>;
 
-export interface MarketCategory {
-	id: MarketCategoryId;
-	label: string;
-	description: string;
-	/** Items sold here; empty squares fill the rest of the grid. */
-	items: MarketItemId[];
-	/** Total cells drawn in the grid. */
-	slots: number;
-}
-
-export const MARKET_CATEGORIES: Record<MarketCategoryId, MarketCategory> = {
-	seeds: {
-		id: "seeds",
-		label: "Seeds",
-		description: "Buy seeds to plant on your farm.",
-		items: ["wheat-seed", "lettuce-seed", "tomato-seed"],
-		slots: 8,
-	},
-	materials: {
-		id: "materials",
-		label: "Materials",
-		description: "Building supplies for real-estate projects.",
-		items: ["wood-plank", "stone", "nails"],
-		slots: 8,
-	},
-	tools: {
-		id: "tools",
-		label: "Tools",
-		description: "Buy tools for working the fields.",
-		items: [],
-		slots: 8,
-	},
-	train: {
-		id: "train",
-		label: "Train",
-		description: "Upgrade your engine and cargo carts.",
-		items: ["train-engine", "train-cart", "train-cart-upgrade"],
-		slots: 6,
-	},
-	sell: {
-		id: "sell",
-		label: "Sell",
-		description: "Sell crops from your barn.",
-		items: [
-			"wheat",
-			"lettuce",
-			"tomato",
-			"midas_wheat",
-			"frost_lettuce",
-			"sunburst_tomato",
-		],
-		slots: 12,
-	},
-	"animal-products": {
-		id: "animal-products",
-		label: "Animal Products",
-		description: "Sell products from your livestock and butcher orders.",
-		items: livestockProductIds,
-		slots: 8,
-	},
-	fish: {
-		id: "fish",
-		label: "Fish",
-		description: "Sell your catch for grangecoin.",
-		items: [...FISH_ORDER],
-		slots: 12,
-	},
-	rods: {
-		id: "rods",
-		label: "Rods",
-		description: "Upgrade your rod for better luck at the water.",
-		items: [...ROD_ORDER],
-		slots: 8,
-	},
-	supplies: {
-		id: "supplies",
-		label: "Automation",
-		description: "Buy equipment to automate your fields and care for animals.",
-		items: ["sprinkler", "feeding-trough", "water-trough", "empty-bucket", "animal-feed"],
-		slots: 8,
-	},
-	equipment: {
-		id: "equipment",
-		label: "Tools",
-		description: "Tools for working the fields.",
-		items: ["hoe", "watering-can", "scythe", "shovel"],
-		slots: 8,
-	},
-	build: {
-		id: "build",
-		label: "Building",
-		description: "Fencing and gates for your farm.",
-		items: ["fence", "gate"],
-		slots: 8,
-	},
-	decor: {
-		id: "decor",
-		label: "Decorations",
-		description: "Buy decorations, or sell carried pieces back.",
-		items: [],
-		slots: 12,
-	},
-};
+export type { MarketCategory } from "./marketCategories";
+export { MARKET_CATEGORIES } from "./marketCategories";
 
 export interface MarketDefinition {
 	id: Exclude<MarketId, "butcher">;
@@ -310,13 +213,20 @@ export const MARKETS: Record<Exclude<MarketId, "butcher">, MarketDefinition> = {
 	produce: {
 		id: "produce",
 		title: "Produce Market",
-		categories: ["sell", "animal-products", "fish", "rods", "tools"],
+		categories: ["sell", "drinks", "animal-products", "fish"],
 		defaultCategory: "sell",
 	},
 	hardware: {
 		id: "hardware",
 		title: "Hardware Store",
-		categories: ["materials", "equipment", "build", "supplies", "decor"],
+		categories: [
+			"materials",
+			"equipment",
+			"rods",
+			"build",
+			"supplies",
+			"decor",
+		],
 		defaultCategory: "materials",
 	},
 	"train-depot": {

@@ -99,6 +99,11 @@ the production release.
 - The market's **Produce** stall sells each of the six produce items at
 `CROPS[*].sellValue`: wheat `6c`, lettuce `12c`, tomato `15c`, Midas Wheat
   `30c`, Frost-Crisp Lettuce `45c`, Sun-Burst Tomato `24c`.
+- The Produce stall's **Drinks** tab sells the brewery's finished output:
+  beer `100c`, tomato juice `250c`, lettuce juice `200c`. Each drink sells
+  from the barn like produce.
+- Rod upgrades have moved to the hardware store's **Rods** tab; the produce
+  stall no longer shows Rods or Tools tabs.
 - Selling decrements the barn row; the client reconciles its inventory to the
   barn on every farm snapshot, so a sold item disappears from the inventory too.
 - The client economy balance is mirrored to `users.balance` via

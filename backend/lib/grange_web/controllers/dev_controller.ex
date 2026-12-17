@@ -8,7 +8,9 @@ defmodule GrangeWeb.DevController do
 
   use Phoenix.Controller, formats: [:json]
 
-  alias Grange.{Accounts, Barn, Crops, FarmStore, NpcQuest, PlayerItems}
+  alias Grange.{Accounts, Barn, Brewing, Crops, FarmStore, NpcQuest, PlayerItems}
+
+  @brew_outputs Brewing.recipes() |> Map.values() |> Enum.map(&elem(&1, 0))
 
   @session_key :user_token
 
@@ -191,7 +193,8 @@ defmodule GrangeWeb.DevController do
 
   defp fill_barn(owner, barn) when is_map(barn) do
     Enum.reduce_while(barn, :ok, fn {item, count}, :ok ->
-      if is_binary(item) and is_integer(count) and count > 0 and Crops.get(item) do
+      if is_binary(item) and is_integer(count) and count > 0 and
+           (Crops.get(item) || item in @brew_outputs) do
         Barn.add(owner, item, count)
         {:cont, :ok}
       else

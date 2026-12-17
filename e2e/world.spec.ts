@@ -160,9 +160,11 @@ test("the market stalls open their buy and sell views", async ({ page }) => {
 		"GRANGE MARKET - PRODUCE STALL",
 	);
 	await expect(page.getByTestId("market-subtab-sell")).toBeVisible();
+	await expect(page.getByTestId("market-subtab-drinks")).toBeVisible();
 	await expect(page.getByTestId("market-subtab-fish")).toBeVisible();
-	await expect(page.getByTestId("market-subtab-rods")).toBeVisible();
-	await expect(page.getByTestId("market-subtab-tools")).toBeVisible();
+	// Rods now restock at the hardware store, not the produce stall.
+	await expect(page.getByTestId("market-subtab-rods")).toHaveCount(0);
+	await expect(page.getByTestId("market-subtab-tools")).toHaveCount(0);
 	await expect(page.getByTestId("market-item-tomato")).toContainText("TOMATO");
 	await expect(page.getByTestId("market-item-midas_wheat")).toContainText(
 		"MIDAS WHEAT",
@@ -174,11 +176,11 @@ test("the market stalls open their buy and sell views", async ({ page }) => {
 	await expect(page.getByTestId("market-sell-tomato")).toBeDisabled();
 	await expect(page.getByTestId("market-sellall-tomato")).toBeDisabled();
 
-	// Secondary tabs keep the fish/rods/tools stock for now.
+	// Secondary tabs keep the fish stock and the new Drinks grid.
 	await page.getByTestId("market-subtab-fish").click();
 	await expect(page.locator(".market-generic-grid")).toBeVisible();
-	await page.getByTestId("market-subtab-tools").click();
-	await expect(page.locator(".market-generic-grid")).toBeVisible();
+	await page.getByTestId("market-subtab-drinks").click();
+	await expect(page.getByTestId("market-item-beer")).toBeVisible();
 
 	await page.getByTestId("market-close").click();
 	await expect(market).toHaveCount(0);
@@ -275,6 +277,39 @@ test("selling a harvested tomato credits the wallet", async ({ page }) => {
 	// Selling also clears it from the local inventory, so it can't linger.
 	await page.getByTestId("market-close").click();
 	await expect(page.locator('[data-item="tomato"]')).toHaveCount(0);
+});
+
+test("selling brewery drinks uses the Drinks tab", async ({ page }) => {
+	await registerFast(page, uniqueName("Brewer"), { area: "marketplace" });
+
+	// Seed the barn with finished drinks, the same pile the brewery produces.
+	const seeded = await page.request.post(`${BASE}/api/dev/npc`, {
+		data: { barn: { beer: 2, tomato_juice: 1 } },
+	});
+	expect(seeded.ok()).toBeTruthy();
+	await page.reload();
+	await waitForWorld(page);
+
+	await walkToProduceMarket(page);
+	await useDoor(page);
+	await page.getByTestId("market-subtab-drinks").click();
+
+	await expect(page.getByTestId("market-stock-beer")).toContainText("STOCK: 2");
+	await expect(page.getByTestId("market-stock-tomato_juice")).toContainText(
+		"STOCK: 1",
+	);
+	await expect(page.getByTestId("market-sellall-beer")).toBeEnabled();
+
+	await page.getByTestId("market-sellall-beer").click();
+	await expect(page.getByTestId("market-stock-beer")).toContainText("STOCK: 0");
+	await expect(page.getByTestId("farm-balance")).toContainText("300");
+	await expect(page.getByTestId("market-sellall-beer")).toBeDisabled();
+
+	await page.getByTestId("market-sell-tomato_juice").click();
+	await expect(page.getByTestId("market-stock-tomato_juice")).toContainText(
+		"STOCK: 0",
+	);
+	await expect(page.getByTestId("farm-balance")).toContainText("550");
 });
 
 test("balance belongs to the account across a reload", async ({ page }) => {

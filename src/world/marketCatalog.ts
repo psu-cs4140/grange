@@ -98,6 +98,6 @@ export const PRODUCE_STALL_ITEMS: ProduceStallEntry[] =
 		];
 	});
 
-/** Secondary produce-stall tabs (fish/rods/tools/train); the crop grid is first. */
+/** Secondary produce-stall tabs (drinks/fish/animal products); crops are first. */
 export const PRODUCE_SECONDARY_TABS: MarketCategoryId[] =
 	MARKETS.produce.categories.filter((id) => id !== "sell");
